@@ -2,9 +2,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { createApp } = require("./app-fixture");
+const { createApp, createLeafletMock } = require("./app-fixture");
 
 const repositoryRoot = path.join(__dirname, "..");
+const frontendScript = fs.readFileSync(path.join(repositoryRoot, "JavaScript.js"), "utf8");
 
 function loadPage(name) {
     const html = fs.readFileSync(
@@ -70,6 +71,31 @@ test("login page submits a username or email to the login API", async () => {
 
     clickButton(app, html, "Create Account");
     assert.equal(app.window.location.href, "CreateAccount.html");
+});
+
+test("offline demo serves and updates sample data without calling the backend", async () => {
+    let networkCalls = 0;
+    const { app, storage } = createApp({
+        fetch: async () => { networkCalls += 1; throw new Error("Database should not be needed"); }
+    });
+
+    app.enterDemoMode();
+    assert.equal(app.window.location.href, "HomePage.html");
+    assert.equal(storage.get("cybertrak-demo-active"), "true");
+    const initial = await app.apiRequest("/api/events");
+    assert.equal(initial.events[0].eventName, "CyberTrak Demo Meetup");
+
+    const created = await app.apiRequest("/api/events", {
+        method: "POST",
+        body: { eventName: "Local test event", eventDate: "2026-12-05", eventTime: "19:00", radiusMeters: 100 }
+    });
+    await app.apiRequest(`/api/events/${created.eventId}/messages`, {
+        method: "POST", body: { text: "This stays in browser storage." }
+    });
+    const messages = await app.apiRequest(`/api/events/${created.eventId}/messages`);
+
+    assert.equal(messages.messages[0].text, "This stays in browser storage.");
+    assert.equal(networkCalls, 0);
 });
 
 test("account creation sends validated fields to the registration API", async () => {
@@ -141,6 +167,60 @@ test("home page displays the authenticated map, menu, and SOS controls", () => {
     assert.match(html, /data-require-auth=["']true["']/);
     assert.match(html, /onclick=["']toggleMenu\(\)["']/);
     assert.match(html, /onclick=["']SOS\(\)["']/);
+    assert.match(html, /id=["']eventsList["']/);
+    assert.match(html, /id=["']createEventForm["']/);
+    assert.match(html, /id=["']startLocationSharing["']/);
+    assert.match(html, /id=["']eventMessages["']/);
+    assert.match(html, /id=["']eventPolls["']/);
     assert.equal(typeof app.toggleMenu, "function");
     assert.equal(typeof app.SOS, "function");
+});
+
+test("frontend location sharing and SOS use the backend event API contract", async () => {
+    const requests = [];
+    const fetch = async (url, options) => {
+        requests.push({ url, options });
+        return { ok: true, status: 200, json: async () => ({ recipientCount: 3 }) };
+    };
+    const geolocation = {
+        getCurrentPosition(success) {
+            success({ coords: { latitude: 34.2, longitude: -89.5, accuracy: 6.2 } });
+        },
+        watchPosition() { return 7; },
+        clearWatch() {}
+    };
+    const { run, elements } = createApp({ fetch, navigator: { geolocation }, leaflet: createLeafletMock().leaflet });
+
+    await run("sessionCsrfToken = 'test-csrf'; selectedEventId = 7; await shareEventLocation(7)");
+    assert.equal(requests[0].url, "/api/events/7/location-sharing");
+    assert.equal(requests[0].options.method, "PUT");
+    assert.equal(requests[0].options.headers["X-CSRF-Token"], "test-csrf");
+    assert.deepEqual(JSON.parse(requests[0].options.body), { enabled: true });
+    assert.equal(requests[1].url, "/api/events/7/location");
+    assert.deepEqual(JSON.parse(requests[1].options.body), {
+        latitude: 34.2,
+        longitude: -89.5,
+        accuracyMeters: 6.2
+    });
+
+    await run("await stopEventLocationSharing(7)");
+    assert.equal(requests[2].url, "/api/events/7/location-sharing");
+    assert.deepEqual(JSON.parse(requests[2].options.body), { enabled: false });
+
+    await run("await sendEventSOS()");
+    assert.equal(requests[4].url, "/api/events/7/sos");
+    assert.equal(requests[4].options.method, "POST");
+    assert.deepEqual(JSON.parse(requests[4].options.body), {});
+    assert.equal(elements.get("sosMessage").textContent, "Alert sent to 3 event member(s).");
+});
+
+test("profile controls expose fields supported by the profile API", () => {
+    const html = loadPage("Profile.html");
+    assert.match(html, /id=["']profileForm["']/);
+    assert.match(html, /id=["']profileFirstName["']/);
+    assert.match(html, /id=["']profileLastName["']/);
+    assert.match(html, /id=["']pushNotifications["']/);
+    assert.match(html, /name=["']appearance["']/);
+    assert.match(frontendScript, /apiRequest\("\/api\/profile"/);
+    assert.match(frontendScript, /apiRequest\("\/api\/profile", \{ method: "PUT"/);
 });

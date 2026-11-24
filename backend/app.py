@@ -446,6 +446,16 @@ def create_app():
             connection = connect_db()
             cursor = connection.cursor()
             cursor.execute(
+                "UPDATE eventmembers SET location_sharing_enabled = FALSE, "
+                "location_sharing_started_at = NULL, geofence_outside = FALSE "
+                "WHERE user_id = ? AND location_sharing_enabled = TRUE",
+                (g.current_user["userId"],),
+            )
+            cursor.execute(
+                "DELETE FROM location_updates WHERE user_id = ?",
+                (g.current_user["userId"],),
+            )
+            cursor.execute(
                 "DELETE FROM user_sessions WHERE session_token_hash = ?",
                 (g.session_token_hash,),
             )
@@ -480,6 +490,7 @@ def create_app():
             "status": row[9],
             "createdAt": row[10].isoformat(sep=" ") if row[10] else None,
             "role": row[11] if len(row) > 11 else None,
+            "locationSharingEnabled": bool(row[12]) if len(row) > 12 else False,
         }
 
     @app.post("/api/events")
@@ -597,7 +608,7 @@ def create_app():
             cursor = connection.cursor()
             cursor.execute(
                 "SELECT e.event_id, e.creator_id, e.location_id, e.event_name, e.description, "
-                "e.event_date, e.event_time, e.ends_at, e.radius_meters, e.status, e.created_at, em.role "
+                "e.event_date, e.event_time, e.ends_at, e.radius_meters, e.status, e.created_at, em.role, em.location_sharing_enabled "
                 "FROM events e JOIN eventmembers em ON em.event_id = e.event_id "
                 "WHERE em.user_id = ? AND em.status = 'active' AND e.status = 'active' "
                 "ORDER BY e.event_date, e.event_time",
@@ -623,7 +634,7 @@ def create_app():
             cursor = connection.cursor()
             cursor.execute(
                 "SELECT e.event_id, e.creator_id, e.location_id, e.event_name, e.description, "
-                "e.event_date, e.event_time, e.ends_at, e.radius_meters, e.status, e.created_at, em.role "
+                "e.event_date, e.event_time, e.ends_at, e.radius_meters, e.status, e.created_at, em.role, em.location_sharing_enabled "
                 "FROM events e JOIN eventmembers em ON em.event_id = e.event_id "
                 "WHERE e.event_id = ? AND em.user_id = ? AND em.status = 'active'",
                 (event_id, g.current_user["userId"]),

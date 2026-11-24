@@ -124,6 +124,12 @@ test("security regression: whitespace alone must not satisfy the symbol rule", (
     assert.ok(errors.some(error => error.includes("symbol")));
 });
 
+test("registration rejects whitespace that the backend does not accept", () => {
+    const password = "SecurePass1! xyz";
+    const errors = validatePassword(password, "Alex", "Jones");
+    assert.ok(errors.includes("Password must not contain whitespace."));
+});
+
 test("regression: registration must reject missing required names", () => {
     const errors = validateRegistration({
         firstName: " ",

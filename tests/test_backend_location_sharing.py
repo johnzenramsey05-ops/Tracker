@@ -113,13 +113,20 @@ class MemoryCursor:
                     )]
         elif normalized.startswith("delete from location_updates"):
             event_id = params[0]
+            if "where user_id = ?" in normalized:
+                self.database.current_location = None
+                return
             if len(params) == 2:
                 if event_id == self.database.event_id and params[1] == self.database.user_id:
                     self.database.current_location = None
             elif event_id == self.database.event_id:
                 self.database.current_location = None
+        elif normalized.startswith("update eventmembers set location_sharing_enabled = false"):
+            self.database.sharing_enabled = False
         elif normalized.startswith("update eventmembers set location_sharing_enabled"):
             self.database.sharing_enabled = bool(params[0])
+        elif normalized.startswith("delete from user_sessions"):
+            pass
         elif normalized.startswith("insert into location_updates"):
             event_id, user_id, latitude, longitude, accuracy = params
             if event_id == self.database.event_id and user_id == self.database.user_id:
@@ -226,6 +233,14 @@ class LocationSharingAPITests(unittest.TestCase):
             "/api/events/7/location-sharing", json={"enabled": True}
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_logout_stops_location_sharing_and_deletes_temporary_position(self):
+        self.database.sharing_enabled = True
+        self.database.current_location = {"latitude": 34.2, "longitude": -89.5}
+        response = self.app.post("/api/auth/logout", headers=self.csrf_headers)
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(self.database.sharing_enabled)
+        self.assertIsNone(self.database.current_location)
 
     def test_member_can_opt_in_update_and_read_latest_location(self):
         response = self.app.put(

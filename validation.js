@@ -46,6 +46,9 @@
         if (typeof password !== "string" || !/[^A-Za-z0-9\s]/.test(password)) {
             errors.push("Password must include a symbol.");
         }
+        if (typeof password === "string" && /\s/.test(password)) {
+            errors.push("Password must not contain whitespace.");
+        }
 
         const normalizedPassword = typeof password === "string" ? password.toLowerCase() : "";
         const names = [firstName, lastName]

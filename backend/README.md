@@ -261,12 +261,10 @@ The following are not implemented yet:
 
 - Account recovery and login rate limiting.
 - Event editing/cancellation and additional event administration.
-- Push or scheduled timely alerts and automatic refresh behavior. The locations
-  endpoint reports inactive status after 10 seconds without an update, while
-  geofence exit alerts use GPS accuracy and suppress ambiguous boundary fixes.
-- Wiring the frontend to profile, friend, message, poll, and SOS APIs. The
-  SOS API only creates in-app notifications; it does not contact emergency
-  services or send push notifications.
+- Push notification delivery. The frontend refreshes active event data every
+  10 seconds; inactive status and geofence alerts are in-app only.
+- Venue selection on the frontend. Events created from Home currently have no
+  saved venue coordinates, so they cannot generate geofence boundary alerts.
 - A MariaDB-backed route integration suite. The optional integration check
   currently validates a live connection and required tables/columns.
 - Production deployment protections such as HTTPS, secret management, rate

@@ -78,6 +78,9 @@ function createApp(options = {}) {
         },
         setItem(key, value) {
             storage.set(key, String(value));
+        },
+        removeItem(key) {
+            storage.delete(key);
         }
     };
 
@@ -94,7 +97,12 @@ function createApp(options = {}) {
             },
             setTimeout(callback) {
                 callback();
-            }
+            },
+            setInterval(callback) {
+                return 1;
+            },
+            clearInterval() {},
+            clearTimeout() {}
         },
         alert() {},
         fetch: options.fetch || (async () => ({ ok: false, json: async () => ({}) })),
@@ -106,6 +114,9 @@ function createApp(options = {}) {
 
     return {
         app: sandbox,
+        run(code) {
+            return vm.runInContext(`(async () => { ${code} })()`, sandbox);
+        },
         elements,
         listeners,
         rootAttributes,

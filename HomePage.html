@@ -15,14 +15,6 @@
 <body data-require-auth="true">
     <div class="app">
 
-        <div id="popup" class="popup">
-            <div class="popup-content">
-                <h3>Would you like to share your location?</h3>
-                <button onclick="shareLocation()">Allow</button>
-                <button onclick="closePopup()">Don't allow</button>
-            </div>
-        </div>
-
         <div class="top-bar">
             <div class="search-wrapper">
                 <button id="searchButton"
@@ -55,9 +47,9 @@
                 </button>
 
                 <div id="menuOptions" class="menu-options">
-                    <button> Create Event</button>
-                    <button> Join Event</button>
-                    <button> Add Friends</button>
+                    <button type="button" onclick="document.getElementById('createEventForm').scrollIntoView({behavior:'smooth'})">Create Event</button>
+                    <button type="button" onclick="document.getElementById('invitationsPanel').scrollIntoView({behavior:'smooth'})">Join Event</button>
+                    <button type="button" onclick="document.getElementById('friendsPanel').scrollIntoView({behavior:'smooth'})">Add Friends</button>
                 </div>
             </div>
 
@@ -67,6 +59,76 @@
         <main class="map-page">
             <div id="map"></div>
         </main>
+
+        <section class="backend-panel" aria-label="Event tools">
+            <p id="demoNotice" role="status" hidden>Offline demo: changes are saved only in this browser and are not sent to MariaDB.</p>
+            <p id="backendStatus" role="status" aria-live="polite"></p>
+            <button id="refreshBackendData" type="button">Refresh events</button>
+
+            <details>
+                <summary>Create an event</summary>
+                <form id="createEventForm">
+                    <p>Venue selection is not available yet, so boundary alerts remain off for these events.</p>
+                    <label>Event name <input id="eventName" maxlength="100" required></label>
+                    <label>Description <input id="eventDescription" maxlength="255"></label>
+                    <label>Date <input id="eventDate" type="date" required></label>
+                    <label>Time <input id="eventTime" type="time" required></label>
+                    <label>Boundary radius (meters) <input id="eventRadius" type="number" min="1" max="100000" value="100" required></label>
+                    <button type="submit">Create event</button>
+                </form>
+            </details>
+
+            <h2>My events</h2>
+            <div id="eventsList" aria-live="polite"></div>
+
+            <div id="activeEventTools" hidden>
+                <h2 id="activeEventTitle">Selected event</h2>
+                <button id="startLocationSharing" type="button">Share my location with this event</button>
+                <button id="stopLocationSharing" type="button" hidden>Stop sharing with this event</button>
+                <p id="locationMessage" role="status" aria-live="polite"></p>
+                <h3>Shared member locations</h3>
+                <ul id="memberLocations"></ul>
+
+                <form id="inviteForm">
+                    <label>Invite username or email <input id="inviteIdentity" maxlength="254" required></label>
+                    <button type="submit">Invite member</button>
+                </form>
+
+                <h3>Event messages</h3>
+                <ul id="eventMessages" aria-live="polite"></ul>
+                <form id="messageForm">
+                    <label>Message <input id="messageText" maxlength="2000" required></label>
+                    <button type="submit">Send message</button>
+                </form>
+
+                <h3>Polls</h3>
+                <div id="eventPolls"></div>
+                <form id="pollForm">
+                    <label>Question <input id="pollQuestion" maxlength="500" required></label>
+                    <label>Options (one per line) <textarea id="pollOptions" maxlength="2600" required></textarea></label>
+                    <button type="submit">Create poll</button>
+                </form>
+            </div>
+
+            <section id="invitationsPanel">
+                <h2>Event invitations</h2>
+                <ul id="eventInvitations"></ul>
+            </section>
+
+            <section id="friendsPanel">
+                <h2>Friends</h2>
+                <form id="friendForm">
+                    <label>Username <input id="friendIdentity" maxlength="254" required></label>
+                    <button type="submit">Send request</button>
+                </form>
+                <ul id="friendsList"></ul>
+            </section>
+
+            <section>
+                <h2>Notifications</h2>
+                <ul id="notificationsList"></ul>
+            </section>
+        </section>
 
         <!--Bottom Navigation-->
         <nav class="bottom-nav">
@@ -95,9 +157,11 @@
         <div id="sosPopup" class="sos-popup">
             <div class="sos-content">
                 <h2>Emergency Assistance</h2>
-                <p>Are you sure you need emergency assistance?</p>
+                <p>Notify active members of the selected event. This does not contact emergency services.</p>
                 <h1 id="countdown">5</h1>
+                <p id="sosMessage" role="status" aria-live="polite"></p>
                 <button onclick="cancelSOS()">Cancel</button>
+                <button id="sendSOSButton" type="button" onclick="sendEventSOS()" disabled>Notify event members</button>
                 <button onclick="call911()">Call 911</button>
             </div>
         </div>

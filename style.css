@@ -364,6 +364,49 @@ button {
 
 
 /* Settings & profile cards */
+.backend-panel {
+    max-width: 760px;
+    margin: 20px auto;
+    padding: 16px;
+    color: var(--text-color);
+    background-color: var(--card-bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+.backend-panel [hidden] {
+    display: none;
+}
+
+.backend-panel form,
+.backend-panel section,
+.backend-panel details {
+    margin: 14px 0;
+}
+
+.backend-panel label {
+    display: block;
+    margin: 10px 0;
+}
+
+.backend-panel button,
+.backend-panel summary {
+    cursor: pointer;
+}
+
+.backend-panel ul {
+    padding-left: 20px;
+}
+
+.backend-panel li {
+    margin: 8px 0;
+}
+
+.backend-panel [role="status"] {
+    min-height: 1.2em;
+    color: var(--secondary-text-color);
+}
+
 .settings-card,
 .profile-card,
 .form-section {

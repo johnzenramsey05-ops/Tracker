@@ -22,7 +22,7 @@
         <main class="profile-content">
 
             <!--profile information-->
-            <a href="edit-profile.html" class="profile-link">
+            <div class="profile-link">
                 <section class="profile-card">
 
                     <img 
@@ -31,14 +31,22 @@
                          class="profile-pic">
 
                     <div class="profile-info">
-                        <h2>Display Name</h2>
+                        <h2 id="profileDisplayName">Loading profile...</h2>
                         <p class="profile-subtitle"> Cybertrak Member</p>
                     </div>
 
                     <span class="profile-arrow">&rsaquo;</span>
                    
                 </section>
-            </a>
+            </div>
+
+            <form id="profileForm" class="settings-card">
+                <h2>Profile details</h2>
+                <label>First name <input id="profileFirstName" maxlength="50" required></label>
+                <label>Last name <input id="profileLastName" maxlength="50" required></label>
+                <button type="submit">Save profile</button>
+                <p id="profileStatus" role="status" aria-live="polite"></p>
+            </form>
             
             <!--privacy & security-->
             <section class="settings-card">
@@ -95,8 +103,8 @@
                 <h2>Notifications</h2>
                 <div class="notification-row">
                     <div>
-                        <strong>Push Notifications:</strong>
-                        <p>Receive updates and alerts</p>
+                        <strong>Push notification preference:</strong>
+                        <p>Push delivery is not configured yet.</p>
                     </div>
 
                     <label class="switch">
