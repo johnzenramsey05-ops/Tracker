@@ -29,6 +29,16 @@ CREATE TABLE user_sessions (
         REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE user_preferences (
+    user_id INT NOT NULL PRIMARY KEY,
+    push_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    appearance VARCHAR(20) NOT NULL DEFAULT 'system'
+        CHECK (appearance IN ('system', 'automatic', 'light', 'dark')),
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT user_preferences_user_fk FOREIGN KEY (user_id)
+        REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Saved venue/event locations. These are separate from temporary member GPS.
 CREATE TABLE locations (
     location_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -108,6 +118,9 @@ CREATE TABLE eventmembers (
         CHECK (role IN ('host', 'member')),
     status VARCHAR(30) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'left')),
+    location_sharing_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    location_sharing_started_at DATETIME,
+    geofence_outside BOOLEAN NOT NULL DEFAULT FALSE,
     joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     left_at DATETIME,
     UNIQUE KEY eventmembers_event_user_uq (event_id, user_id),
@@ -149,6 +162,19 @@ CREATE TABLE notifications (
         REFERENCES users(user_id) ON DELETE CASCADE,
     CONSTRAINT notifications_event_fk FOREIGN KEY (event_id)
         REFERENCES events(event_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- An in-app SOS event does not contact emergency services and stores no GPS.
+CREATE TABLE sos_alerts (
+    sos_alert_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    sender_id INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY sos_alerts_sender_cooldown_idx (event_id, sender_id, created_at),
+    CONSTRAINT sos_alerts_event_fk FOREIGN KEY (event_id)
+        REFERENCES events(event_id) ON DELETE CASCADE,
+    CONSTRAINT sos_alerts_sender_fk FOREIGN KEY (sender_id)
+        REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Planned group messaging support (Version 2 in the PRD).

@@ -94,6 +94,40 @@ The API starts with:
 - `POST /api/events/<eventId>/leave` - lets an active non-host member leave.
 - `POST /api/events/<eventId>/end` - lets the host end an event and removes its
   temporary location updates.
+- `PUT /api/events/<eventId>/location-sharing` - lets an active member opt in
+  or stop sharing locations for that event.
+- `PUT /api/events/<eventId>/location` - updates the signed-in member's latest
+  location while they are opted in.
+- `GET /api/events/<eventId>/locations` - returns the latest locations for
+  opted-in active members, including `connectionStatus` (`active` or
+  `inactive` after 10 seconds without an update); only active event members can
+  read them. The last location is retained while marked inactive.
+- `GET /api/notifications?limit=25&unreadOnly=false` - lists the signed-in
+  user's newest notifications. `limit` can be 1 through 100.
+- `PUT /api/notifications/<notificationId>/read` - marks one of the signed-in
+  user's notifications read. Send an empty JSON object and the CSRF header.
+- `GET /api/profile` and `PUT /api/profile` - read/update the signed-in user's
+  first and last name, appearance preference, and saved notification preference.
+- `GET /api/friends`, `POST /api/friends`, and
+  `POST /api/friends/<friendshipId>/respond` - list, request, and accept/decline
+  friendships. `DELETE /api/friends/<friendshipId>` removes a relationship.
+- `GET` and `POST /api/events/<eventId>/messages` - read/send event messages.
+- `GET` and `POST /api/events/<eventId>/polls` - list/create event polls;
+  `POST /api/events/<eventId>/polls/<pollId>/vote` casts or changes a vote.
+- `POST /api/events/<eventId>/sos` - creates an in-app emergency alert for the
+  event's other active members. It accepts `{}` and has a one-minute per-member
+  cooldown; it does not call emergency services.
+
+Location updates also calculate distance from the event's saved location. When
+a member's reported accuracy places them clearly beyond the configured radius,
+the backend sends an in-app `geofence_exit` notification to the other active
+members. A clear return inside the boundary resets that member's transition
+state so a later exit can alert again. Boundary-overlapping or missing accuracy
+fixes do not trigger an alert. Events without saved coordinates cannot generate
+geofence alerts.
+Clients should refresh the locations endpoint at an appropriate interval to
+observe a member becoming inactive; the backend reports status during reads and
+does not run a push notification or background scheduler for this state.
 
 Event write requests require the authenticated session cookie and matching
 `X-CSRF-Token` header. Event creation accepts JSON like:
@@ -109,6 +143,26 @@ Event write requests require the authenticated session cookie and matching
   "locationId": null
 }
 ```
+
+For location sharing, first opt in for an active event:
+
+```json
+{"enabled": true}
+```
+
+Send that to `PUT /api/events/<eventId>/location-sharing`. Then send the
+signed-in user's current position to `PUT /api/events/<eventId>/location`:
+
+```json
+{"latitude": 40.015, "longitude": -105.27, "accuracyMeters": 8.5}
+```
+
+The API uses the authenticated account as the location owner and records the
+update time itself. `GET /api/events/<eventId>/locations` returns only the
+latest positions for members who are still active and opted in. Send
+`{"enabled": false}` to stop sharing; this immediately deletes that user's
+current location row. Leaving or ending the event also clears location rows
+and revokes sharing consent.
 
 Event times use the location's local time; `endsAt`, when provided, is stored
 as UTC. A location must already exist in `locations` before its ID can be
@@ -154,8 +208,12 @@ URL will not establish the intended browser session.
 
 Apply `databases/schema.sql` to a new database. For an existing database that
 already has the base tables, apply `databases/migrations/001_user_sessions.sql`
-for login sessions and `databases/migrations/002_event_invitations.sql` for
-event invitations before using those endpoints.
+for login sessions, `databases/migrations/002_event_invitations.sql` for event
+invitations, `databases/migrations/003_event_location_sharing.sql` before
+location sharing, `databases/migrations/004_event_geofence_state.sql` before
+geofence alerts, and `databases/migrations/005_backend_features.sql` for
+preferences, messaging, polls, and SOS cooldown storage. Migration 005 uses
+`CREATE TABLE IF NOT EXISTS` for compatibility with tables already in schema.
 
 The database health endpoint returns a generic error to clients if the
 connection fails; credential and server details stay in the server log.
@@ -184,31 +242,52 @@ request:
 - Members can write their own location only while opted in and actively in the
   event. Leaving or ending the event must stop updates and delete temporary
   location rows. Do not accept a user ID from the request as proof of identity.
-- SOS should reach only the configured event recipients. Contacting emergency
-  services needs a separately designed, explicit user action and reliable
-  destination; it is not implemented by this backend.
+- Location requests accept latitude, longitude, and optional accuracy in
+  meters. The API timestamps updates itself and replaces the member's previous
+  row, so it does not keep a location trail. Send `X-CSRF-Token` on both PUT
+  requests. Disabling sharing immediately deletes that member's current row.
+- SOS creates an in-app notification for active members of that event only.
+  Contacting emergency services remains an explicit separate action.
 
 ## Backend work still needed
 
 Currently implemented: database connectivity checks, account registration,
-login, revocable sessions, session checks on the home and profile pages, and
-event creation, listing, invitations, invite responses, leaving, and ending.
+login, revocable sessions, session checks on the home and profile pages, event
+creation/listing/invitations/responses/leaving/ending, per-event location
+consent/update/read endpoints with membership checks and temporary row cleanup,
+geofence alerts and stale-location status, notification listing/read, profile
+preferences, friend requests, event messages/polls, and in-app event SOS alerts.
 The following are not implemented yet:
 
 - Account recovery and login rate limiting.
 - Event editing/cancellation and additional event administration.
-- Profile/preferences and friend management APIs.
-- Per-event location consent and location update APIs. The current lifecycle
-  endpoints delete temporary location rows when a member leaves or the host
-  ends the event, but users cannot yet start or stop sharing through an API.
-- Distance calculations, boundary handling, inactive-device detection, and
-  timely alert delivery.
-- Notification retrieval/mark-read, event messages, polls/voting, and SOS
-  delivery. The current SOS button still only opens the phone dialer.
-- Backend authorization and integration tests for the database-backed routes.
+- Push or scheduled timely alerts and automatic refresh behavior. The locations
+  endpoint reports inactive status after 10 seconds without an update, while
+  geofence exit alerts use GPS accuracy and suppress ambiguous boundary fixes.
+- Wiring the frontend to profile, friend, message, poll, and SOS APIs. The
+  SOS API only creates in-app notifications; it does not contact emergency
+  services or send push notifications.
+- A MariaDB-backed route integration suite. The optional integration check
+  currently validates a live connection and required tables/columns.
 - Production deployment protections such as HTTPS, secret management, rate
   limiting, and operational monitoring. The Flask development server is not
   suitable for deployment.
 
 This development server is for local development only. Do not expose it to the
 public internet as a production server.
+
+Run the backend route tests with:
+
+```sh
+python -m unittest discover --start-directory tests --pattern "test_backend_*.py" --verbose
+```
+
+The route tests use an in-memory database mock. To run the read-only MariaDB
+connection/schema check, ensure the SSH tunnel is available and `backend/.env`
+is configured, then opt in from PowerShell:
+
+```powershell
+$env:RUN_DB_INTEGRATION = "1"
+python -m unittest discover --start-directory tests --pattern "test_backend_database_integration.py" --verbose
+Remove-Item Env:\RUN_DB_INTEGRATION
+```

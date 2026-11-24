@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import secrets
 from datetime import datetime, time, timedelta, timezone
@@ -19,6 +20,7 @@ from backend.database.connection import connect_db
 from backend.validation import validate_registration
 
 MAX_REQUEST_BYTES = 16 * 1024
+LOCATION_INACTIVE_AFTER_SECONDS = 10
 SESSION_COOKIE = "cybertrak_session"
 CSRF_COOKIE = "cybertrak_csrf"
 FRONTEND_ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +78,20 @@ def read_json_object():
 
 def digest_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def distance_meters(latitude_a, longitude_a, latitude_b, longitude_b):
+    """Return great-circle distance between two GPS coordinates in meters."""
+    earth_radius_meters = 6_371_000
+    lat_a, lat_b = math.radians(latitude_a), math.radians(latitude_b)
+    delta_lat = math.radians(latitude_b - latitude_a)
+    delta_lon = math.radians(longitude_b - longitude_a)
+    haversine = (
+        math.sin(delta_lat / 2) ** 2
+        + math.cos(lat_a) * math.cos(lat_b) * math.sin(delta_lon / 2) ** 2
+    )
+    haversine = min(1.0, max(0.0, haversine))
+    return earth_radius_meters * 2 * math.atan2(math.sqrt(haversine), math.sqrt(1 - haversine))
 
 
 def create_app():
@@ -138,6 +154,102 @@ def create_app():
         return bool(supplied) and hmac.compare_digest(
             digest_token(supplied), g.csrf_token_hash
         )
+
+    @app.get("/api/notifications")
+    @authenticated
+    def list_notifications():
+        """List only the signed-in user's newest notifications."""
+        raw_limit = request.args.get("limit", "25")
+        unread_only = request.args.get("unreadOnly", "false")
+        if not raw_limit.isdigit() or not 1 <= int(raw_limit) <= 100:
+            return jsonify({"error": "limit must be an integer from 1 to 100."}), 400
+        if unread_only not in {"true", "false"}:
+            return jsonify({"error": "unreadOnly must be true or false."}), 400
+
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            query = (
+                "SELECT notification_id, event_id, notification_type, message, is_read, created_at "
+                "FROM notifications WHERE user_id = ?"
+            )
+            params = [g.current_user["userId"]]
+            if unread_only == "true":
+                query += " AND is_read = FALSE"
+            query += " ORDER BY created_at DESC, notification_id DESC LIMIT ?"
+            params.append(int(raw_limit))
+            cursor.execute(query, tuple(params))
+            notifications = [
+                {
+                    "notificationId": row[0],
+                    "eventId": row[1],
+                    "type": row[2],
+                    "message": row[3],
+                    "isRead": bool(row[4]),
+                    "createdAt": row[5].isoformat(sep=" ") if hasattr(row[5], "isoformat") else str(row[5]),
+                }
+                for row in cursor.fetchall()
+            ]
+            return jsonify({"notifications": notifications}), 200
+        except (mariadb.Error, RuntimeError, ValueError):
+            app.logger.exception("Notification listing failed")
+            return jsonify({"error": "Notifications are temporarily unavailable."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.put("/api/notifications/<int:notification_id>/read")
+    @authenticated
+    def mark_notification_read(notification_id):
+        if not csrf_valid():
+            return jsonify({"error": "Valid CSRF token required."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        if data:
+            return jsonify({"error": "Request body must be an empty JSON object."}), 400
+
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT notification_id FROM notifications WHERE notification_id = ? AND user_id = ?",
+                (notification_id, g.current_user["userId"]),
+            )
+            if cursor.fetchone() is None:
+                return jsonify({"error": "Notification was not found."}), 404
+            cursor.execute(
+                "UPDATE notifications SET is_read = TRUE WHERE notification_id = ? AND user_id = ?",
+                (notification_id, g.current_user["userId"]),
+            )
+            connection.commit()
+            return jsonify({"status": "read", "notificationId": notification_id}), 200
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Marking notification read failed")
+            return jsonify({"error": "Notification could not be updated."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    def active_event_membership(cursor, event_id, user_id, lock=False):
+        lock_clause = " FOR UPDATE" if lock else ""
+        cursor.execute(
+            "SELECT em.role, em.location_sharing_enabled, e.status "
+            "FROM eventmembers em JOIN events e ON e.event_id = em.event_id "
+            "WHERE em.event_id = ? AND em.user_id = ? AND em.status = 'active'" + lock_clause,
+            (event_id, user_id),
+        )
+        return cursor.fetchone()
 
     def set_auth_cookies(response, session_token, csrf_token, max_age):
         secure = app.config["SESSION_COOKIE_SECURE"]
@@ -529,6 +641,243 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    @app.put("/api/events/<int:event_id>/location-sharing")
+    @authenticated
+    def set_location_sharing(event_id):
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        if set(data) != {"enabled"} or type(data.get("enabled")) is not bool:
+            return jsonify({"error": "enabled must be a boolean."}), 400
+
+        enabled = data["enabled"]
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(
+                cursor, event_id, g.current_user["userId"], lock=True
+            )
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+
+            cursor.execute(
+                "UPDATE eventmembers SET location_sharing_enabled = ?, "
+                "location_sharing_started_at = IF(?, COALESCE(location_sharing_started_at, UTC_TIMESTAMP()), NULL), "
+                "geofence_outside = IF(?, geofence_outside, FALSE) "
+                "WHERE event_id = ? AND user_id = ? AND status = 'active'",
+                (enabled, enabled, enabled, event_id, g.current_user["userId"]),
+            )
+            if not enabled:
+                cursor.execute(
+                    "DELETE FROM location_updates WHERE event_id = ? AND user_id = ?",
+                    (event_id, g.current_user["userId"]),
+                )
+            connection.commit()
+            return jsonify({"eventId": event_id, "sharingEnabled": enabled}), 200
+        except (mariadb.Error, RuntimeError, ValueError):
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Location sharing preference update failed")
+            return jsonify({"error": "Location sharing could not be updated."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.put("/api/events/<int:event_id>/location")
+    @authenticated
+    def update_event_location(event_id):
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        allowed = {"latitude", "longitude", "accuracyMeters"}
+        if not {"latitude", "longitude"}.issubset(data) or not set(data).issubset(allowed):
+            return jsonify({"error": "Provide latitude and longitude, with optional accuracyMeters."}), 400
+
+        latitude = data["latitude"]
+        longitude = data["longitude"]
+        accuracy = data.get("accuracyMeters")
+        if (
+            isinstance(latitude, bool)
+            or not isinstance(latitude, (int, float))
+            or not -90 <= latitude <= 90
+        ):
+            return jsonify({"error": "latitude must be a number from -90 to 90."}), 400
+        if (
+            isinstance(longitude, bool)
+            or not isinstance(longitude, (int, float))
+            or not -180 <= longitude <= 180
+        ):
+            return jsonify({"error": "longitude must be a number from -180 to 180."}), 400
+        if accuracy is not None and (
+            isinstance(accuracy, bool)
+            or not isinstance(accuracy, (int, float))
+            or not 0 <= accuracy <= 99999.99
+        ):
+            return jsonify({"error": "accuracyMeters must be a number from 0 to 99999.99."}), 400
+
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(
+                cursor, event_id, g.current_user["userId"], lock=True
+            )
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+            if not membership[1]:
+                return jsonify({"error": "Opt in to location sharing before sending a location."}), 409
+
+            cursor.execute(
+                "SELECT e.radius_meters, l.latitude, l.longitude "
+                "FROM events e LEFT JOIN locations l ON l.location_id = e.location_id "
+                "WHERE e.event_id = ? AND e.status = 'active'",
+                (event_id,),
+            )
+            event_location = cursor.fetchone()
+            cursor.execute(
+                "SELECT geofence_outside FROM eventmembers "
+                "WHERE event_id = ? AND user_id = ? FOR UPDATE",
+                (event_id, g.current_user["userId"]),
+            )
+            state_row = cursor.fetchone()
+            was_outside = bool(state_row[0]) if state_row else False
+
+            cursor.execute(
+                "INSERT INTO location_updates "
+                "(event_id, user_id, latitude, longitude, accuracy_meters, recorded_at) "
+                "VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP()) "
+                "ON DUPLICATE KEY UPDATE latitude = VALUES(latitude), "
+                "longitude = VALUES(longitude), accuracy_meters = VALUES(accuracy_meters), "
+                "recorded_at = UTC_TIMESTAMP()",
+                (
+                    event_id,
+                    g.current_user["userId"],
+                    latitude,
+                    longitude,
+                    accuracy,
+                ),
+            )
+            # Only alert when GPS accuracy makes the boundary classification clear.
+            # Ambiguous fixes do not change state, preventing boundary jitter spam.
+            if (
+                event_location is not None
+                and event_location[1] is not None
+                and event_location[2] is not None
+                and accuracy is not None
+            ):
+                distance = distance_meters(
+                    float(latitude), float(longitude),
+                    float(event_location[1]), float(event_location[2]),
+                )
+                definitely_outside = distance - float(accuracy) > event_location[0]
+                definitely_inside = distance + float(accuracy) < event_location[0]
+                geofence_status = (
+                    "outside" if definitely_outside
+                    else "inside" if definitely_inside
+                    else "ambiguous"
+                )
+                if definitely_outside != was_outside and (definitely_outside or definitely_inside):
+                    cursor.execute(
+                        "UPDATE eventmembers SET geofence_outside = ? "
+                        "WHERE event_id = ? AND user_id = ? AND status = 'active'",
+                        (definitely_outside, event_id, g.current_user["userId"]),
+                    )
+                    if definitely_outside:
+                        cursor.execute(
+                            "INSERT INTO notifications (user_id, event_id, notification_type, message) "
+                            "SELECT user_id, ?, 'geofence_exit', ? FROM eventmembers "
+                            "WHERE event_id = ? AND status = 'active' AND user_id <> ?",
+                            (
+                                event_id,
+                                f"An event member moved outside the {event_location[0]} meter event boundary.",
+                                event_id,
+                                g.current_user["userId"],
+                            ),
+                        )
+            connection.commit()
+            response_payload = {"eventId": event_id, "status": "updated"}
+            if event_location is None or event_location[1] is None or event_location[2] is None:
+                response_payload["geofence"] = "unavailable"
+            elif accuracy is None:
+                response_payload["geofence"] = "unknown_accuracy"
+            else:
+                response_payload["geofence"] = geofence_status
+            return jsonify(response_payload), 200
+        except (mariadb.Error, RuntimeError, ValueError):
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Event location update failed")
+            return jsonify({"error": "Location could not be updated."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.get("/api/events/<int:event_id>/locations")
+    @authenticated
+    def list_event_locations(event_id):
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(
+                cursor, event_id, g.current_user["userId"]
+            )
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+
+            cursor.execute(
+                "SELECT lu.user_id, u.username, lu.latitude, lu.longitude, "
+                "lu.accuracy_meters, lu.recorded_at, "
+                "TIMESTAMPDIFF(SECOND, lu.recorded_at, UTC_TIMESTAMP()) < ? "
+                "FROM location_updates lu "
+                "JOIN eventmembers em ON em.event_id = lu.event_id AND em.user_id = lu.user_id "
+                "JOIN users u ON u.user_id = lu.user_id "
+                "JOIN events e ON e.event_id = lu.event_id "
+                "WHERE lu.event_id = ? AND em.status = 'active' "
+                "AND em.location_sharing_enabled = TRUE AND e.status = 'active' "
+                "ORDER BY u.username",
+                (LOCATION_INACTIVE_AFTER_SECONDS, event_id),
+            )
+            locations = [
+                {
+                    "userId": row[0],
+                    "username": row[1],
+                    "latitude": float(row[2]),
+                    "longitude": float(row[3]),
+                    "accuracyMeters": float(row[4]) if row[4] is not None else None,
+                    "recordedAt": row[5].isoformat(sep=" ") if row[5] else None,
+                    "connectionStatus": "active" if row[6] else "inactive",
+                }
+                for row in cursor.fetchall()
+            ]
+            return jsonify({"eventId": event_id, "locations": locations}), 200
+        except (mariadb.Error, RuntimeError, ValueError):
+            app.logger.exception("Event location listing failed")
+            return jsonify({"error": "Locations are temporarily unavailable."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
     @app.post("/api/events/<int:event_id>/invitations")
     @authenticated
     def invite_to_event(event_id):
@@ -694,7 +1043,10 @@ def create_app():
             cursor.execute(
                 "INSERT INTO eventmembers (event_id, user_id, role, status) "
                 "VALUES (?, ?, 'member', 'active') ON DUPLICATE KEY UPDATE "
-                "role = IF(status = 'active', role, 'member'), status = 'active', joined_at = UTC_TIMESTAMP(), left_at = NULL",
+                "role = IF(status = 'active', role, 'member'), status = 'active', "
+                "joined_at = UTC_TIMESTAMP(), left_at = NULL, "
+                "location_sharing_enabled = FALSE, location_sharing_started_at = NULL, "
+                "geofence_outside = FALSE",
                 (event_id, g.current_user["userId"]),
             )
             cursor.execute(
@@ -738,12 +1090,14 @@ def create_app():
             if membership[1] != "active":
                 return jsonify({"error": "This event is no longer active."}), 409
             cursor.execute(
-                "DELETE FROM location_updates WHERE event_id = ? AND user_id = ?",
+                "UPDATE eventmembers SET status = 'left', left_at = UTC_TIMESTAMP(), "
+                "location_sharing_enabled = FALSE, location_sharing_started_at = NULL, "
+                "geofence_outside = FALSE "
+                "WHERE event_id = ? AND user_id = ?",
                 (event_id, g.current_user["userId"]),
             )
             cursor.execute(
-                "UPDATE eventmembers SET status = 'left', left_at = UTC_TIMESTAMP() "
-                "WHERE event_id = ? AND user_id = ?",
+                "DELETE FROM location_updates WHERE event_id = ? AND user_id = ?",
                 (event_id, g.current_user["userId"]),
             )
             connection.commit()
@@ -777,12 +1131,14 @@ def create_app():
                 return jsonify({"error": "Only the event host can end it."}), 403
             if event[1] != "active":
                 return jsonify({"error": "This event is already closed."}), 409
-            cursor.execute("DELETE FROM location_updates WHERE event_id = ?", (event_id,))
             cursor.execute(
-                "UPDATE eventmembers SET status = 'left', left_at = UTC_TIMESTAMP() "
+                "UPDATE eventmembers SET status = 'left', left_at = UTC_TIMESTAMP(), "
+                "location_sharing_enabled = FALSE, location_sharing_started_at = NULL, "
+                "geofence_outside = FALSE "
                 "WHERE event_id = ? AND status = 'active'",
                 (event_id,),
             )
+            cursor.execute("DELETE FROM location_updates WHERE event_id = ?", (event_id,))
             cursor.execute(
                 "UPDATE event_invitations SET status = 'revoked', responded_at = UTC_TIMESTAMP() "
                 "WHERE event_id = ? AND status = 'pending'",
@@ -796,6 +1152,563 @@ def create_app():
                 connection.rollback()
             app.logger.exception("Ending event failed")
             return jsonify({"error": "Could not end the event."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.get("/api/profile")
+    @authenticated
+    def get_profile():
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT u.fname, u.lname, u.email, u.username, u.phase, "
+                "COALESCE(p.push_notifications_enabled, TRUE), COALESCE(p.appearance, 'system') "
+                "FROM users u LEFT JOIN user_preferences p ON p.user_id = u.user_id "
+                "WHERE u.user_id = ?",
+                (g.current_user["userId"],),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                return jsonify({"error": "Profile was not found."}), 404
+            return jsonify({
+                "profile": {
+                    "firstName": row[0], "lastName": row[1], "email": row[2],
+                    "username": row[3], "phase": row[4],
+                    "pushNotificationsEnabled": bool(row[5]), "appearance": row[6],
+                }
+            }), 200
+        except (mariadb.Error, RuntimeError, ValueError):
+            app.logger.exception("Profile retrieval failed")
+            return jsonify({"error": "Profile is temporarily unavailable."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.put("/api/profile")
+    @authenticated
+    def update_profile():
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        allowed = {"firstName", "lastName", "pushNotificationsEnabled", "appearance"}
+        if not data or not set(data).issubset(allowed):
+            return jsonify({"error": "Provide one or more supported profile fields."}), 400
+        errors = []
+        for field in ("firstName", "lastName"):
+            if field in data and (
+                not isinstance(data[field], str) or not data[field].strip() or len(data[field].strip()) > 50
+            ):
+                errors.append(f"{field} must contain 1 to 50 characters.")
+        if "pushNotificationsEnabled" in data and not isinstance(data["pushNotificationsEnabled"], bool):
+            errors.append("pushNotificationsEnabled must be a boolean.")
+        if "appearance" in data and (
+            not isinstance(data["appearance"], str)
+            or data["appearance"] not in {"system", "automatic", "light", "dark"}
+        ):
+            errors.append("appearance must be system, automatic, light, or dark.")
+        if errors:
+            return jsonify({"errors": errors}), 400
+
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            fields = [(field, "fname" if field == "firstName" else "lname")
+                      for field in ("firstName", "lastName") if field in data]
+            if fields:
+                assignments = ", ".join(f"{column} = ?" for _, column in fields)
+                values = [data[field].strip() for field, _ in fields]
+                cursor.execute(
+                    f"UPDATE users SET {assignments} WHERE user_id = ?",
+                    (*values, g.current_user["userId"]),
+                )
+            preference_fields = [key for key in ("pushNotificationsEnabled", "appearance") if key in data]
+            if preference_fields:
+                cursor.execute(
+                    "SELECT push_notifications_enabled, appearance FROM user_preferences WHERE user_id = ?",
+                    (g.current_user["userId"],),
+                )
+                old = cursor.fetchone()
+                push_enabled = data.get("pushNotificationsEnabled", bool(old[0]) if old else True)
+                appearance = data.get("appearance", old[1] if old else "system")
+                cursor.execute(
+                    "INSERT INTO user_preferences (user_id, push_notifications_enabled, appearance) "
+                    "VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE "
+                    "push_notifications_enabled = VALUES(push_notifications_enabled), appearance = VALUES(appearance)",
+                    (g.current_user["userId"], push_enabled, appearance),
+                )
+            connection.commit()
+            return jsonify({"status": "updated"}), 200
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Profile update failed")
+            return jsonify({"error": "Profile could not be updated."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.get("/api/friends")
+    @authenticated
+    def list_friends():
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            user_id = g.current_user["userId"]
+            cursor.execute(
+                "SELECT f.friendship_id, u.user_id, u.username, f.status, "
+                "IF(f.user_id = ?, 'outgoing', 'incoming') "
+                "FROM friends f JOIN users u ON u.user_id = IF(f.user_id = ?, f.friend_id, f.user_id) "
+                "WHERE (f.user_id = ? OR f.friend_id = ?) AND f.status IN ('pending', 'accepted') "
+                "ORDER BY f.created_at DESC",
+                (user_id, user_id, user_id, user_id),
+            )
+            rows = cursor.fetchall()
+            return jsonify({"friends": [
+                {"friendshipId": row[0], "userId": row[1], "username": row[2],
+                 "status": row[3], "direction": row[4]}
+                for row in rows
+            ]}), 200
+        except (mariadb.Error, RuntimeError, ValueError):
+            app.logger.exception("Friend listing failed")
+            return jsonify({"error": "Friends are temporarily unavailable."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.post("/api/friends")
+    @authenticated
+    def request_friendship():
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        identity = data.get("identity")
+        if set(data) != {"identity"} or not isinstance(identity, str) or not identity.strip() or len(identity.strip()) > 254:
+            return jsonify({"error": "Provide a username or email as identity."}), 400
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT user_id FROM users WHERE username = ? OR email = ? LIMIT 1",
+                (identity.strip(), identity.strip()),
+            )
+            target = cursor.fetchone()
+            if target is None:
+                return jsonify({"error": "No account matches that username or email."}), 404
+            sender_id, friend_id = g.current_user["userId"], target[0]
+            if sender_id == friend_id:
+                return jsonify({"error": "You cannot send a friend request to yourself."}), 409
+            cursor.execute(
+                "SELECT friendship_id, user_id, status FROM friends WHERE "
+                "(user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?) FOR UPDATE",
+                (sender_id, friend_id, friend_id, sender_id),
+            )
+            existing = cursor.fetchone()
+            if existing is not None:
+                if existing[2] == "pending" and existing[1] == friend_id:
+                    return jsonify({"status": "incoming_pending", "friendshipId": existing[0]}), 200
+                return jsonify({"error": "A friendship or request already exists."}), 409
+            cursor.execute(
+                "INSERT INTO friends (user_id, friend_id, status) VALUES (?, ?, 'pending')",
+                (sender_id, friend_id),
+            )
+            friendship_id = cursor.lastrowid
+            connection.commit()
+            return jsonify({"status": "pending", "friendshipId": friendship_id}), 201
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Friend request failed")
+            return jsonify({"error": "Friend request could not be sent."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.post("/api/friends/<int:friendship_id>/respond")
+    @authenticated
+    def respond_to_friendship(friendship_id):
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        if set(data) != {"decision"} or not isinstance(data.get("decision"), str) or data["decision"] not in {"accept", "decline"}:
+            return jsonify({"error": "decision must be accept or decline."}), 400
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT friendship_id FROM friends WHERE friendship_id = ? AND friend_id = ? AND status = 'pending' FOR UPDATE",
+                (friendship_id, g.current_user["userId"]),
+            )
+            if cursor.fetchone() is None:
+                return jsonify({"error": "Incoming friend request was not found."}), 404
+            if data["decision"] == "accept":
+                cursor.execute("UPDATE friends SET status = 'accepted' WHERE friendship_id = ?", (friendship_id,))
+            else:
+                cursor.execute("DELETE FROM friends WHERE friendship_id = ?", (friendship_id,))
+            connection.commit()
+            return jsonify({"status": "accepted" if data["decision"] == "accept" else "declined"}), 200
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Friend request response failed")
+            return jsonify({"error": "Friend request could not be updated."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.delete("/api/friends/<int:friendship_id>")
+    @authenticated
+    def remove_friendship(friendship_id):
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            cursor.execute(
+                "DELETE FROM friends WHERE friendship_id = ? AND (user_id = ? OR friend_id = ?)",
+                (friendship_id, g.current_user["userId"], g.current_user["userId"]),
+            )
+            if cursor.rowcount == 0:
+                return jsonify({"error": "Friendship was not found."}), 404
+            connection.commit()
+            return jsonify({"status": "removed"}), 200
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Friend removal failed")
+            return jsonify({"error": "Friendship could not be removed."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.get("/api/events/<int:event_id>/messages")
+    @authenticated
+    def list_messages(event_id):
+        raw_limit = request.args.get("limit", "50")
+        if not raw_limit.isdigit() or not 1 <= int(raw_limit) <= 100:
+            return jsonify({"error": "limit must be an integer from 1 to 100."}), 400
+        before_id = request.args.get("beforeId")
+        if before_id is not None and (not before_id.isdigit() or int(before_id) < 1):
+            return jsonify({"error": "beforeId must be a positive integer."}), 400
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(cursor, event_id, g.current_user["userId"])
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+            query = (
+                "SELECT m.message_id, u.username, m.message_text, m.created_at "
+                "FROM messages m JOIN users u ON u.user_id = m.sender_id "
+                "WHERE m.event_id = ?"
+            )
+            params = [event_id]
+            if before_id is not None:
+                query += " AND m.message_id < ?"
+                params.append(int(before_id))
+            query += " ORDER BY m.message_id DESC LIMIT ?"
+            params.append(int(raw_limit))
+            cursor.execute(query, tuple(params))
+            messages = [
+                {"messageId": row[0], "sender": row[1], "text": row[2],
+                 "createdAt": row[3].isoformat(sep=" ") if row[3] else None}
+                for row in cursor.fetchall()
+            ]
+            return jsonify({"messages": messages}), 200
+        except (mariadb.Error, RuntimeError, ValueError):
+            app.logger.exception("Message listing failed")
+            return jsonify({"error": "Messages are temporarily unavailable."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.post("/api/events/<int:event_id>/messages")
+    @authenticated
+    def create_message(event_id):
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        message_text = data.get("text")
+        if set(data) != {"text"} or not isinstance(message_text, str) or not message_text.strip() or len(message_text.strip()) > 2000:
+            return jsonify({"error": "text must contain 1 to 2000 characters."}), 400
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(cursor, event_id, g.current_user["userId"], lock=True)
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+            cursor.execute(
+                "INSERT INTO messages (event_id, sender_id, message_text) VALUES (?, ?, ?)",
+                (event_id, g.current_user["userId"], message_text.strip()),
+            )
+            message_id = cursor.lastrowid
+            connection.commit()
+            return jsonify({"messageId": message_id, "status": "sent"}), 201
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Message creation failed")
+            return jsonify({"error": "Message could not be sent."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.get("/api/events/<int:event_id>/polls")
+    @authenticated
+    def list_polls(event_id):
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(cursor, event_id, g.current_user["userId"])
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+            cursor.execute(
+                "SELECT poll_id, created_by, question, created_at, closes_at, "
+                "(closes_at IS NULL OR closes_at > UTC_TIMESTAMP()) "
+                "FROM polls WHERE event_id = ? ORDER BY poll_id DESC LIMIT 100",
+                (event_id,),
+            )
+            polls = []
+            for poll in cursor.fetchall():
+                cursor.execute(
+                    "SELECT o.option_id, o.option_text, COUNT(v.user_id), "
+                    "SUM(CASE WHEN v.user_id = ? THEN 1 ELSE 0 END) "
+                    "FROM poll_options o LEFT JOIN poll_votes v "
+                    "ON v.poll_id = o.poll_id AND v.option_id = o.option_id "
+                    "WHERE o.poll_id = ? GROUP BY o.option_id, o.option_text ORDER BY o.option_id",
+                    (g.current_user["userId"], poll[0]),
+                )
+                options = cursor.fetchall()
+                my_vote = next((option[0] for option in options if option[3]), None)
+                polls.append({
+                    "pollId": poll[0], "createdBy": poll[1], "question": poll[2],
+                    "createdAt": poll[3].isoformat(sep=" ") if poll[3] else None,
+                    "closesAt": poll[4].isoformat(sep=" ") if poll[4] else None,
+                    "isOpen": bool(poll[5]), "myVoteOptionId": my_vote,
+                    "options": [{"optionId": option[0], "text": option[1], "votes": option[2]} for option in options],
+                })
+            return jsonify({"polls": polls}), 200
+        except (mariadb.Error, RuntimeError, ValueError):
+            app.logger.exception("Poll listing failed")
+            return jsonify({"error": "Polls are temporarily unavailable."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.post("/api/events/<int:event_id>/polls")
+    @authenticated
+    def create_poll(event_id):
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        question, options = data.get("question"), data.get("options")
+        if set(data) - {"question", "options", "closesAt"} or not isinstance(question, str) or not question.strip() or len(question.strip()) > 500:
+            return jsonify({"error": "Provide a question of 1 to 500 characters and 2 to 10 options."}), 400
+        if not isinstance(options, list) or not 2 <= len(options) <= 10 or any(
+            not isinstance(option, str) or not option.strip() or len(option.strip()) > 255 for option in options
+        ):
+            return jsonify({"error": "Polls require 2 to 10 nonempty options of 255 characters or fewer."}), 400
+        if len({option.strip().casefold() for option in options}) != len(options):
+            return jsonify({"error": "Poll options must be unique."}), 400
+        closes_at = data.get("closesAt")
+        if closes_at is not None:
+            try:
+                if not isinstance(closes_at, str):
+                    raise ValueError
+                parsed_close = datetime.fromisoformat(closes_at.replace("Z", "+00:00"))
+                if parsed_close.tzinfo is None:
+                    parsed_close = parsed_close.replace(tzinfo=timezone.utc)
+                closes_at = parsed_close.astimezone(timezone.utc).replace(tzinfo=None)
+                if closes_at <= datetime.now(timezone.utc).replace(tzinfo=None):
+                    raise ValueError
+            except ValueError:
+                return jsonify({"error": "closesAt must be a future ISO 8601 date-time."}), 400
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(cursor, event_id, g.current_user["userId"], lock=True)
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+            cursor.execute(
+                "INSERT INTO polls (event_id, created_by, question, closes_at) VALUES (?, ?, ?, ?)",
+                (event_id, g.current_user["userId"], question.strip(), closes_at),
+            )
+            poll_id = cursor.lastrowid
+            for option in options:
+                cursor.execute("INSERT INTO poll_options (poll_id, option_text) VALUES (?, ?)", (poll_id, option.strip()))
+            connection.commit()
+            return jsonify({"pollId": poll_id, "status": "created"}), 201
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Poll creation failed")
+            return jsonify({"error": "Poll could not be created."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.post("/api/events/<int:event_id>/polls/<int:poll_id>/vote")
+    @authenticated
+    def vote_in_poll(event_id, poll_id):
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        option_id = data.get("optionId")
+        if set(data) != {"optionId"} or isinstance(option_id, bool) or not isinstance(option_id, int) or option_id < 1:
+            return jsonify({"error": "optionId must be a positive integer."}), 400
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(cursor, event_id, g.current_user["userId"], lock=True)
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+            cursor.execute(
+                "SELECT closes_at, (closes_at IS NULL OR closes_at > UTC_TIMESTAMP()) "
+                "FROM polls WHERE poll_id = ? AND event_id = ? FOR UPDATE",
+                (poll_id, event_id),
+            )
+            poll = cursor.fetchone()
+            if poll is None:
+                return jsonify({"error": "Poll was not found."}), 404
+            if not poll[1]:
+                return jsonify({"error": "This poll is closed."}), 409
+            cursor.execute("SELECT option_id FROM poll_options WHERE poll_id = ? AND option_id = ?", (poll_id, option_id))
+            if cursor.fetchone() is None:
+                return jsonify({"error": "That option does not belong to this poll."}), 400
+            cursor.execute(
+                "INSERT INTO poll_votes (poll_id, option_id, user_id) VALUES (?, ?, ?) "
+                "ON DUPLICATE KEY UPDATE option_id = VALUES(option_id), voted_at = UTC_TIMESTAMP()",
+                (poll_id, option_id, g.current_user["userId"]),
+            )
+            connection.commit()
+            return jsonify({"status": "voted", "optionId": option_id}), 200
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Poll vote failed")
+            return jsonify({"error": "Vote could not be saved."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.post("/api/events/<int:event_id>/sos")
+    @authenticated
+    def send_event_sos(event_id):
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        if data:
+            return jsonify({"error": "SOS requests do not accept extra data."}), 400
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            membership = active_event_membership(cursor, event_id, g.current_user["userId"], lock=True)
+            if membership is None:
+                return jsonify({"error": "Active event membership was not found."}), 404
+            if membership[2] != "active":
+                return jsonify({"error": "This event is no longer active."}), 409
+            cursor.execute(
+                "SELECT sos_alert_id FROM sos_alerts WHERE event_id = ? AND sender_id = ? "
+                "AND created_at > UTC_TIMESTAMP() - INTERVAL 60 SECOND LIMIT 1 FOR UPDATE",
+                (event_id, g.current_user["userId"]),
+            )
+            if cursor.fetchone() is not None:
+                return jsonify({"error": "An SOS was already sent recently. Try again in a minute."}), 429
+            cursor.execute(
+                "INSERT INTO sos_alerts (event_id, sender_id, created_at) VALUES (?, ?, UTC_TIMESTAMP())",
+                (event_id, g.current_user["userId"]),
+            )
+            cursor.execute(
+                "INSERT INTO notifications (user_id, event_id, notification_type, message) "
+                "SELECT em.user_id, ?, 'event_sos', ? "
+                "FROM eventmembers em WHERE em.event_id = ? AND em.status = 'active' AND em.user_id <> ?",
+                (
+                    event_id,
+                    f"{g.current_user['username']} requested help in your event."[:255],
+                    event_id,
+                    g.current_user["userId"],
+                ),
+            )
+            recipient_count = cursor.rowcount
+            connection.commit()
+            return jsonify({"status": "sent", "recipientCount": recipient_count}), 201
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Event SOS failed")
+            return jsonify({"error": "SOS alert could not be sent."}), 503
         finally:
             if cursor is not None:
                 cursor.close()
