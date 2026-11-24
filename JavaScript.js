@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const result = await response.json();
         sessionCsrfToken = result.csrfToken || "";
         document.body.classList.add("is-authenticated");
-    } catch (_error) {
+    } catch {
         window.location.replace("LoginPage.html");
     }
 });
@@ -56,7 +56,7 @@ async function login() {
 
         sessionCsrfToken = result.csrfToken || "";
         window.location.href = "HomePage.html";
-    } catch (_error) {
+    } catch {
         message.textContent = "Could not reach CyberTrak. Check that the backend is running and try again.";
     } finally {
         button.disabled = false;
@@ -125,7 +125,7 @@ async function createAccount() {
         window.setTimeout(() => {
             window.location.href = "LoginPage.html";
         }, 900);
-    } catch (_error) {
+    } catch {
         message.textContent = "Could not reach CyberTrak. Check that the backend is running and try again.";
     } finally {
         submitButton.disabled = false;
@@ -161,7 +161,7 @@ function shareLocation() {
             console.log("Longitude: " + longitude);
             closePopup();
         },
-        function (error) {
+        function () {
             console.error("Location permission denied");
             closePopup();
             }
@@ -332,7 +332,7 @@ async function logout(event) {
             return;
         }
         window.alert("Could not sign out. Please try again.");
-    } catch (_error) {
+    } catch {
         window.alert("Could not reach CyberTrak. Check your connection and try again.");
     }
 }
