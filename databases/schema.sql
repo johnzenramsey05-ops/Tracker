@@ -14,6 +14,21 @@ CREATE TABLE users (
     UNIQUE KEY users_username_uq (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Store session token hashes so database access alone cannot replay a cookie.
+CREATE TABLE user_sessions (
+    session_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    session_token_hash CHAR(64) NOT NULL,
+    csrf_token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY user_sessions_token_uq (session_token_hash),
+    KEY user_sessions_user_expiry_idx (user_id, expires_at),
+    KEY user_sessions_expiry_idx (expires_at),
+    CONSTRAINT user_sessions_user_fk FOREIGN KEY (user_id)
+        REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Saved venue/event locations. These are separate from temporary member GPS.
 CREATE TABLE locations (
     location_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -48,6 +63,25 @@ CREATE TABLE events (
         REFERENCES users(user_id),
     CONSTRAINT events_location_fk FOREIGN KEY (location_id)
         REFERENCES locations(location_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE event_invitations (
+    invitation_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    invited_user_id INT NOT NULL,
+    invited_by INT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'declined', 'revoked')),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    responded_at DATETIME,
+    UNIQUE KEY event_invitations_event_user_uq (event_id, invited_user_id),
+    KEY event_invitations_user_status_idx (invited_user_id, status, created_at),
+    CONSTRAINT event_invitations_event_fk FOREIGN KEY (event_id)
+        REFERENCES events(event_id) ON DELETE CASCADE,
+    CONSTRAINT event_invitations_user_fk FOREIGN KEY (invited_user_id)
+        REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT event_invitations_inviter_fk FOREIGN KEY (invited_by)
+        REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE friends (

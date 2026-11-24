@@ -495,3 +495,11 @@ nav li a.active{
 .popup:target {
     display: flex;
 }
+/* Keep signed-in pages hidden until the session check completes. */
+body[data-require-auth="true"] .app {
+    visibility: hidden;
+}
+
+body[data-require-auth="true"].is-authenticated .app {
+    visibility: visible;
+}

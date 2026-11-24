@@ -2,19 +2,37 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { createApp, createLeafletMock } = require("./app-fixture");
 
-test("navigation actions lead to their corresponding pages", () => {
+test("page navigation actions lead to their corresponding pages", () => {
     const { app } = createApp();
 
-    app.login();
-    assert.equal(app.window.location.href, "HomePage.html");
     app.forgotPassword();
     assert.equal(app.window.location.href, "ForgotPassword.html");
     app.goToCreateAccount();
     assert.equal(app.window.location.href, "CreateAccount.html");
     app.goToLogin();
     assert.equal(app.window.location.href, "LoginPage.html");
-    app.logout();
-    assert.equal(app.window.location.href, "LoginPage.html");
+});
+
+test("login submits the credentials to the API before opening the home page", async () => {
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, json: async () => ({ csrfToken: "csrf-test" }) };
+        }
+    });
+    elements.get("usernameOrEmail").value = "alex@example.com";
+    elements.get("password").value = "SafeExample9!";
+
+    await app.login();
+
+    assert.equal(requests[0].url, "/api/auth/login");
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+        usernameOrEmail: "alex@example.com",
+        password: "SafeExample9!"
+    });
+    assert.equal(requests[0].options.credentials, "same-origin");
+    assert.equal(app.window.location.href, "HomePage.html");
 });
 
 test("password reset rejects blank input and accepts a nonblank address", () => {

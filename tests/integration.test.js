@@ -39,14 +39,30 @@ function clickButton(app, html, label) {
         "function",
         `Expected ${handler[1]} to be defined by JavaScript.js`
     );
-    app[handler[1]]();
+    return app[handler[1]]();
 }
 
-test("login page buttons invoke the shared app navigation", () => {
+test("login page submits a username or email to the login API", async () => {
     const html = loadPage("LoginPage.html");
-    const { app } = createApp();
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, json: async () => ({ csrfToken: "csrf-test" }) };
+        }
+    });
 
-    clickButton(app, html, "Login");
+    assert.match(html, /id=["']usernameOrEmail["']/);
+    assert.match(html, /id=["']loginMessage["']/);
+    elements.get("usernameOrEmail").value = "alexjones";
+    elements.get("password").value = "SafeExample9!";
+    await clickButton(app, html, "Login");
+
+    assert.equal(requests[0].url, "/api/auth/login");
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+        usernameOrEmail: "alexjones",
+        password: "SafeExample9!"
+    });
     assert.equal(app.window.location.href, "HomePage.html");
 
     clickButton(app, html, "Forgot Password?");
@@ -54,6 +70,39 @@ test("login page buttons invoke the shared app navigation", () => {
 
     clickButton(app, html, "Create Account");
     assert.equal(app.window.location.href, "CreateAccount.html");
+});
+
+test("account creation sends validated fields to the registration API", async () => {
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return {
+                ok: true,
+                status: 201,
+                json: async () => ({ userId: 7, username: "alexjones" })
+            };
+        }
+    });
+    elements.get("userName").value = "alexjones";
+    elements.get("firstName").value = "Alex";
+    elements.get("lastName").value = "Jones";
+    elements.get("email").value = "alex.jones@example.com";
+    elements.get("password").value = "SafeExample9!";
+    elements.get("confirmPassword").value = "SafeExample9!";
+
+    await app.createAccount();
+
+    assert.equal(requests[0].url, "/api/users/register");
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+        firstName: "Alex",
+        lastName: "Jones",
+        email: "alex.jones@example.com",
+        username: "alexjones",
+        password: "SafeExample9!"
+    });
+    assert.equal(requests[0].options.credentials, "same-origin");
+    assert.equal(app.window.location.href, "LoginPage.html");
 });
 
 test("forgot-password page connects its input, feedback, and back navigation", () => {
@@ -80,37 +129,18 @@ test("forgot-password page connects its input, feedback, and back navigation", (
     assert.equal(app.window.location.href, "LoginPage.html");
 });
 
-test("home page location control requests GPS and displays the map result", () => {
+test("home page displays the authenticated map, menu, and SOS controls", () => {
     const html = loadPage("HomePage.html");
-    const leaflet = createLeafletMock();
-    let successCallback;
-    const { app, elements } = createApp({
-        leaflet: leaflet.leaflet,
-        navigator: {
-            geolocation: {
-                getCurrentPosition(success) {
-                    successCallback = success;
-                }
-            }
-        }
-    });
+    const { app } = createApp();
 
     assert.match(
         html,
         /<script\b[^>]*src=["']https:\/\/unpkg\.com\/leaflet@1\.9\.4\/dist\/leaflet\.js["'][^>]*>/i
     );
     assert.match(html, /id=["']map["']/);
-    assert.match(html, /id=["']locationMessage["']/);
-
-    clickButton(app, html, "My Location");
-    assert.equal(typeof successCallback, "function");
-    successCallback({
-        coords: { latitude: 40.015, longitude: -105.2705 }
-    });
-
-    assert.deepEqual(leaflet.calls.map, ["map"]);
-    assert.equal(
-        elements.get("locationMessage").textContent,
-        "Your location has been found."
-    );
+    assert.match(html, /data-require-auth=["']true["']/);
+    assert.match(html, /onclick=["']toggleMenu\(\)["']/);
+    assert.match(html, /onclick=["']SOS\(\)["']/);
+    assert.equal(typeof app.toggleMenu, "function");
+    assert.equal(typeof app.SOS, "function");
 });

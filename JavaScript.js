@@ -1,7 +1,66 @@
-﻿/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation */
+/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, shareLocation, closePopup, toggleMenu, SOS, cancelSOS, call911 */
+let sessionCsrfToken = "";
+
+document.addEventListener("DOMContentLoaded", async () => {
+    if (document.body.dataset.requireAuth !== "true") {
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/auth/me", {
+            credentials: "same-origin"
+        });
+        if (!response.ok) {
+            window.location.replace("LoginPage.html");
+            return;
+        }
+
+        const result = await response.json();
+        sessionCsrfToken = result.csrfToken || "";
+        document.body.classList.add("is-authenticated");
+    } catch (_error) {
+        window.location.replace("LoginPage.html");
+    }
+});
 //check login info
-function login() {
-    window.location.href = "HomePage.html";
+async function login() {
+    const identity = document.getElementById("usernameOrEmail").value.trim();
+    const password = document.getElementById("password").value;
+    const message = document.getElementById("loginMessage");
+    const button = document.querySelector(".primary-button");
+
+    if (!identity || !password) {
+        message.textContent = "Enter your username or email and password.";
+        return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Signing in...";
+
+    try {
+        const response = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+                usernameOrEmail: identity,
+                password
+            })
+        });
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            message.textContent = result.error || "Sign in failed. Check your details and try again.";
+            return;
+        }
+
+        sessionCsrfToken = result.csrfToken || "";
+        window.location.href = "HomePage.html";
+    } catch (_error) {
+        message.textContent = "Could not reach CyberTrak. Check that the backend is running and try again.";
+    } finally {
+        button.disabled = false;
+    }
 }
 function forgotPassword() {
     window.location.href = "ForgotPassword.html";
@@ -13,8 +72,8 @@ function changePassword() {
 function goToCreateAccount() {
     window.location.href = "CreateAccount.html";
 }
-function createAccount() {
-    const userName = document.getElementById("username").value;
+async function createAccount() {
+    const userName = document.getElementById("userName").value;
     const firstName = document.getElementById("firstName").value;
     const lastName = document.getElementById("lastName").value;
     const email = document.getElementById("email").value;
@@ -24,6 +83,7 @@ function createAccount() {
     const errors = window.CyberTrakValidation.validateRegistration({
         firstName,
         lastName,
+        username: userName,
         email,
         password,
         confirmPassword
@@ -34,7 +94,42 @@ function createAccount() {
         return;
     }
 
-    message.textContent = "Form checks passed. Account creation is not connected yet.";
+    const submitButton = document.querySelector(".primary-butoon");
+    submitButton.disabled = true;
+    message.textContent = "Creating your account...";
+
+    try {
+        const response = await fetch("/api/users/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+                firstName,
+                lastName,
+                email,
+                username: userName,
+                password
+            })
+        });
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            const errors = Array.isArray(result.errors)
+                ? result.errors
+                : [result.error || "Account creation failed. Please try again."];
+            message.textContent = errors.join(" ");
+            return;
+        }
+
+        message.textContent = "Account created. Redirecting you to login...";
+        window.setTimeout(() => {
+            window.location.href = "LoginPage.html";
+        }, 900);
+    } catch (_error) {
+        message.textContent = "Could not reach CyberTrak. Check that the backend is running and try again.";
+    } finally {
+        submitButton.disabled = false;
+    }
 }
 function goToLogin() {
     window.location.href = "LoginPage.html";
@@ -82,9 +177,9 @@ function toggleMenu() {
     const menuOptions = document.getElementById("menuOptions");
     menuOptions.style.display = menuOptions.style.display === "block" ? "none" : "block";
 }
-//sos button 
+//sos button
 let sosTimer;
-let countdown = 5;
+let countdownTime = 5;
 function SOS() {
     const popup = document.getElementById("sosPopup");
     popup.style.display = "flex";
@@ -101,7 +196,7 @@ function SOS() {
         if (countdownTime <= 0) {
             clearInterval(sosTimer);
 
-            document.getElementById("countdown").textContent = "Need help?"; 
+            document.getElementById("countdown").textContent = "Need help?";
         }
     }, 1000);
 }
@@ -209,8 +304,37 @@ document.addEventListener("visibilitychange", () => {
     }
 });
 
-function logout() {
-    window.location.href = "LoginPage.html";
+async function logout(event) {
+    if (event) {
+        event.preventDefault();
+    }
+
+    try {
+        if (!sessionCsrfToken) {
+            const sessionResponse = await fetch("/api/auth/me", {
+                credentials: "same-origin"
+            });
+            if (!sessionResponse.ok) {
+                window.location.replace("LoginPage.html");
+                return;
+            }
+            const session = await sessionResponse.json();
+            sessionCsrfToken = session.csrfToken || "";
+        }
+
+        const response = await fetch("/api/auth/logout", {
+            method: "POST",
+            headers: { "X-CSRF-Token": sessionCsrfToken },
+            credentials: "same-origin"
+        });
+        if (response.ok || response.status === 401) {
+            window.location.replace("LoginPage.html");
+            return;
+        }
+        window.alert("Could not sign out. Please try again.");
+    } catch (_error) {
+        window.alert("Could not reach CyberTrak. Check your connection and try again.");
+    }
 }
 
 

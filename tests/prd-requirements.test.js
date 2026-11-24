@@ -1,6 +1,5 @@
 const test = require("node:test");
 
-test.todo("account creation validates required fields and matching credentials");
 test.todo("event creators configure an event location, radius, and duration");
 test.todo("members can join an invited event, while nonmembers cannot view it");
 test.todo("event creation, joining, and leaving each take no more than three steps");

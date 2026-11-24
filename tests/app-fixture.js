@@ -21,6 +21,15 @@ function createApp(options = {}) {
 
     for (const id of [
         "locationMessage",
+        "userName",
+        "firstName",
+        "lastName",
+        "email",
+        "confirmPassword",
+        "registrationMessage",
+        "usernameOrEmail",
+        "loginMessage",
+        "password",
         "resetEmail",
         "resetMessage",
         "searchButton",
@@ -49,7 +58,7 @@ function createApp(options = {}) {
             return [];
         },
         querySelector() {
-            return null;
+            return makeElement();
         },
         addEventListener(name, callback) {
             listeners[name] = callback;
@@ -79,11 +88,16 @@ function createApp(options = {}) {
         navigator: options.navigator || {},
         window: {
             location: { href: "" },
+            CyberTrakValidation: require("../validation.js"),
             matchMedia() {
                 return matchMedia;
+            },
+            setTimeout(callback) {
+                callback();
             }
         },
         alert() {},
+        fetch: options.fetch || (async () => ({ ok: false, json: async () => ({}) })),
         L: options.leaflet,
         Date
     };

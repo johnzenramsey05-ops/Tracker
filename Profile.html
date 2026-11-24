@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -9,7 +9,7 @@
     <script src="JavaScript.js" defer></script>
 </head>
 
-<body>
+<body data-require-auth="true">
 
     <div class="app">
         <header class="profile-header">
@@ -225,8 +225,8 @@
                     <span class="settings-arrow">&rsaquo;</span>
                 </a>
 
-                <!--delete account button(show small warning(are you sure you want to delete your account?))--> 
-                <a href="LoginPage.html" class="settings-row">
+                <!--delete account button(show small warning(are you sure you want to delete your account?))-->
+                <a href="LoginPage.html" class="settings-row" onclick="logout(event)">
                     <div class="settings-info">
                         <span class="settings-title">Logout</span>
                         <span class="settings-description">
