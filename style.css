@@ -109,7 +109,7 @@ button {
     justify-content: space-between;
     align-items:center;
     width: 100%;
-    margin-bottom:10px 15px;
+    margin-bottom: 10px;
     box-sizing:border-box;
 }
 .top-bar h2{
@@ -283,7 +283,6 @@ button {
 }
 /* Active page */
 .nav-item.active {
-    color: var(--button-bg-color);
     color: var(--text-color);
 }
 .nav-item.active .nav-icon {
