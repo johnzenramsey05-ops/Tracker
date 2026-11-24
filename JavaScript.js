@@ -6,7 +6,6 @@ let selectedEventId = null;
 let selectedEvent = null;
 let locationWatchId = null;
 let locationHeartbeatId = null;
-let latestPosition = null;
 let sendingLocation = false;
 const locationSharingEventIds = new Set();
 
@@ -365,7 +364,6 @@ function browserPosition() {
 async function shareEventLocation(eventId) {
     try {
         const position = await browserPosition();
-        latestPosition = position;
         showPosition(position);
         await apiRequest(`/api/events/${eventId}/location-sharing`, { method: "PUT", body: { enabled: true } });
         locationSharingEventIds.add(eventId);
@@ -382,7 +380,6 @@ async function shareEventLocation(eventId) {
 function startLocationWatch() {
     if (!navigator.geolocation || locationWatchId !== null) return;
     locationWatchId = navigator.geolocation.watchPosition(position => {
-        latestPosition = position;
         showPosition(position);
         publishPosition(position);
     }, error => {
@@ -393,7 +390,6 @@ function startLocationWatch() {
         if (!locationSharingEventIds.size || sendingLocation) return;
         try {
             const position = await browserPosition();
-            latestPosition = position;
             await publishPosition(position);
         } catch (error) {
             const message = document.getElementById("locationMessage");
@@ -1008,13 +1004,16 @@ function showPosition(position) {
 
 function locationError(error) {
     console.log("Unable to get your location.");
+    document.getElementById("locationMessage").textContent = locationErrorText(error);
+}
+
+function locationErrorText(error) {
     const messages = {
         1: "Location permission was denied.",
         2: "Your location is unavailable.",
         3: "The location request timed out."
     };
-    const message = error && messages[error.code]
+    return error && messages[error.code]
         ? messages[error.code]
         : "Unable to get your location.";
-    document.getElementById("locationMessage").textContent = message;
 }

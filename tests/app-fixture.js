@@ -98,7 +98,7 @@ function createApp(options = {}) {
             setTimeout(callback) {
                 callback();
             },
-            setInterval(callback) {
+            setInterval() {
                 return 1;
             },
             clearInterval() {},
