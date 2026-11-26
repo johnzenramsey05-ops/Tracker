@@ -1,8 +1,28 @@
 """Configuration tests for direct and teacher-style SSH connections."""
 
 import os
+import sys
+import types
 import unittest
 from unittest.mock import patch
+
+# These configuration helpers do not connect to a database. Keep the test
+# runnable with backend/test-requirements.txt, which omits production drivers.
+try:
+    import mariadb  # noqa: F401
+except ImportError:
+    mariadb_stub = types.ModuleType("mariadb")
+    mariadb_stub.Error = type("MariaDBError", (Exception,), {})
+    mariadb_stub.IntegrityError = type("MariaDBIntegrityError", (mariadb_stub.Error,), {})
+    mariadb_stub.connect = lambda **_kwargs: None
+    sys.modules["mariadb"] = mariadb_stub
+
+try:
+    import sshtunnel  # noqa: F401
+except ImportError:
+    sshtunnel_stub = types.ModuleType("sshtunnel")
+    sshtunnel_stub.SSHTunnelForwarder = object
+    sys.modules["sshtunnel"] = sshtunnel_stub
 
 from backend.database.connection import _as_port, _configured_value, _ssh_tunnel_enabled
 
