@@ -57,7 +57,7 @@
 
 
         <main class="map-page">
-            <div id="map"></div>
+            <div id="map" role="region" aria-label="Map showing current locations for the selected event"></div>
         </main>
 
         <section class="backend-panel" aria-label="Event tools">
@@ -83,6 +83,8 @@
 
             <div id="activeEventTools" hidden>
                 <h2 id="activeEventTitle">Selected event</h2>
+                <button id="deleteEventButton" type="button" hidden>Delete party</button>
+                <p>Each member must choose Share my location to appear on this map. You can stop sharing at any time.</p>
                 <button id="startLocationSharing" type="button">Share my location with this event</button>
                 <button id="stopLocationSharing" type="button" hidden>Stop sharing with this event</button>
                 <p id="locationMessage" role="status" aria-live="polite"></p>
@@ -121,6 +123,8 @@
                     <label>Username <input id="friendIdentity" maxlength="254" required></label>
                     <button type="submit">Send request</button>
                 </form>
+                <p id="friendsStatus" role="status" aria-live="polite"></p>
+                <button id="refreshFriends" type="button">Refresh friends</button>
                 <ul id="friendsList"></ul>
             </section>
 

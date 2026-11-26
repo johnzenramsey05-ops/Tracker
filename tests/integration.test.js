@@ -192,25 +192,25 @@ test("frontend location sharing and SOS use the backend event API contract", asy
     const { run, elements } = createApp({ fetch, navigator: { geolocation }, leaflet: createLeafletMock().leaflet });
 
     await run("sessionCsrfToken = 'test-csrf'; selectedEventId = 7; await shareEventLocation(7)");
-    assert.equal(requests[0].url, "/api/events/7/location-sharing");
-    assert.equal(requests[0].options.method, "PUT");
-    assert.equal(requests[0].options.headers["X-CSRF-Token"], "test-csrf");
-    assert.deepEqual(JSON.parse(requests[0].options.body), { enabled: true });
-    assert.equal(requests[1].url, "/api/events/7/location");
-    assert.deepEqual(JSON.parse(requests[1].options.body), {
+    const sharingRequest = requests.find(request => request.url === "/api/events/7/location-sharing");
+    assert.equal(sharingRequest.options.method, "PUT");
+    assert.equal(sharingRequest.options.headers["X-CSRF-Token"], "test-csrf");
+    assert.deepEqual(JSON.parse(sharingRequest.options.body), { enabled: true });
+    const locationRequest = requests.find(request => request.url === "/api/events/7/location");
+    assert.deepEqual(JSON.parse(locationRequest.options.body), {
         latitude: 34.2,
         longitude: -89.5,
         accuracyMeters: 6.2
     });
 
     await run("await stopEventLocationSharing(7)");
-    assert.equal(requests[2].url, "/api/events/7/location-sharing");
-    assert.deepEqual(JSON.parse(requests[2].options.body), { enabled: false });
+    const stopRequest = requests.filter(request => request.url === "/api/events/7/location-sharing").at(-1);
+    assert.deepEqual(JSON.parse(stopRequest.options.body), { enabled: false });
 
     await run("await sendEventSOS()");
-    assert.equal(requests[4].url, "/api/events/7/sos");
-    assert.equal(requests[4].options.method, "POST");
-    assert.deepEqual(JSON.parse(requests[4].options.body), {});
+    const sosRequest = requests.find(request => request.url === "/api/events/7/sos");
+    assert.equal(sosRequest.options.method, "POST");
+    assert.deepEqual(JSON.parse(sosRequest.options.body), {});
     assert.equal(elements.get("sosMessage").textContent, "Alert sent to 3 event member(s).");
 });
 

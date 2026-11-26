@@ -30,6 +30,12 @@ project directory with the virtual environment active:
 python -m backend.check_db
 ```
 
+To verify a MariaDB password interactively without saving it into `.env`, use:
+
+```sh
+python -m backend.check_db --prompt-password
+```
+
 It reads `backend/.env` through the shared connection module, runs a small
 `SELECT 1`, and reports whether the configured database is reachable. It does
 not print the database password.
@@ -65,7 +71,12 @@ The Python process opens the tunnel when it first connects to MariaDB and
 closes it when the process exits. To check connectivity, run
 `python -m backend.check_db` from the project root. When the backend runs
 on Turing itself, set `SSH_TUNNEL_ENABLED=false` and use the direct `DB_HOST`
-and `DB_PORT` values provided by your course.
+and `DB_PORT` values provided by your course. For compatibility with the
+teacher's sample connection script, `SSH_HOST`, `SSH_PORT`, `SSH_USER`, and
+`SSH_PASSWORD` are also accepted. If `SSH_TUNNEL_ENABLED` is omitted, setting
+`SSH_HOST` automatically enables the tunnel. `DB_REMOTE_HOST` and
+`DB_REMOTE_PORT` are accepted as aliases for the tunnel's remote MariaDB host
+and port.
 
 Flask serves the frontend and API from the same origin. Open
 `http://127.0.0.1:5000/` instead of opening an HTML file directly or starting a
@@ -259,17 +270,23 @@ geofence alerts and stale-location status, notification listing/read, profile
 preferences, friend requests, event messages/polls, and in-app event SOS alerts.
 The following are not implemented yet:
 
-- Account recovery and login rate limiting.
-- Event editing/cancellation and additional event administration.
+- Account recovery and login rate limiting. Password hashing is implemented,
+  but the login endpoint currently has no per-account or per-IP throttling.
+- Event editing and additional event administration. Hosts can cancel an
+  event, which removes active membership, sharing consent, temporary locations,
+  and pending invitations; editing event details and managing individual
+  members are not implemented.
 - Push notification delivery. The frontend refreshes active event data every
   10 seconds; inactive status and geofence alerts are in-app only.
 - Venue selection on the frontend. Events created from Home currently have no
   saved venue coordinates, so they cannot generate geofence boundary alerts.
 - A MariaDB-backed route integration suite. The optional integration check
   currently validates a live connection and required tables/columns.
-- Production deployment protections such as HTTPS, secret management, rate
-  limiting, and operational monitoring. The Flask development server is not
-  suitable for deployment.
+- Production deployment protections such as enforced HTTPS, secret management,
+  login/API rate limiting, and operational monitoring. Secure cookies can be
+  enabled with `SESSION_COOKIE_SECURE=true`, but the app does not enforce HTTPS
+  or provide production server configuration. The Flask development server is
+  not suitable for deployment.
 
 This development server is for local development only. Do not expose it to the
 public internet as a production server.

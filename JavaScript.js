@@ -8,6 +8,17 @@ let locationWatchId = null;
 let locationHeartbeatId = null;
 let sendingLocation = false;
 const locationSharingEventIds = new Set();
+let currentUserId = null;
+let currentUsername = null;
+let ownMarker = null;
+let selectedMapEventId = null;
+let hasFittedMapForSelectedEvent = false;
+const eventMemberMarkers = new Map();
+const eventMemberColors = new Map();
+const memberMarkerPalette = [
+    "#d62828", "#1d4ed8", "#15803d", "#9333ea", "#c2410c", "#0f766e",
+    "#be185d", "#4d7c0f", "#6d28d9", "#0369a1", "#a16207", "#475569"
+];
 
 document.addEventListener("DOMContentLoaded", async () => {
     if (document.body.dataset.requireAuth !== "true") {
@@ -16,6 +27,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (localStorage.getItem(DEMO_ACTIVE_KEY) === "true") {
         sessionCsrfToken = "offline-demo";
+        currentUserId = 1;
+        currentUsername = readDemoData().profile.username;
         document.body.classList.add("is-authenticated");
         const notice = document.getElementById("demoNotice");
         if (notice) notice.hidden = false;
@@ -34,6 +47,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const result = await response.json();
         sessionCsrfToken = result.csrfToken || "";
+        currentUserId = result.user?.userId ?? null;
+        currentUsername = result.user?.username ?? null;
         document.body.classList.add("is-authenticated");
         await initializeBackendUI();
     } catch {
@@ -58,7 +73,10 @@ async function apiRequest(path, options = {}) {
     const response = await fetch(path, request);
     const result = response.status === 204 ? {} : await response.json().catch(() => ({}));
     if (!response.ok) {
-        throw new Error(result.error || "The request could not be completed.");
+        const message = Array.isArray(result.errors)
+            ? result.errors.join(" ")
+            : result.error || "The request could not be completed.";
+        throw new Error(message);
     }
     return result;
 }
@@ -107,6 +125,16 @@ async function demoApiRequest(path, options = {}) {
         data.messages[eventId] = [];
         data.polls[eventId] = [];
         return save({ eventId, status: "active" });
+    }
+    const deleteEventMatch = path.match(/^\/api\/events\/(\d+)$/);
+    if (deleteEventMatch && method === "DELETE") {
+        const eventId = Number(deleteEventMatch[1]);
+        data.events = data.events.filter(item => item.eventId !== eventId);
+        data.invitations = data.invitations.filter(item => item.eventId !== eventId);
+        delete data.messages[eventId];
+        delete data.polls[eventId];
+        delete data.locations[eventId];
+        return save({ status: "cancelled", eventId });
     }
     if (path === "/api/event-invitations" && method === "GET") return { invitations: data.invitations };
     let match = path.match(/^\/api\/event-invitations\/(\d+)\/respond$/);
@@ -193,15 +221,14 @@ async function initializeBackendUI() {
     const homePage = document.getElementById("eventsList");
     if (homePage) {
         bindHomeForms();
+        initializeMap();
         await refreshEvents();
         await Promise.allSettled([loadInvitations(), loadFriends(), loadNotifications()]);
         window.setInterval(() => {
+            refreshEvents(selectedEventId);
             loadInvitations();
+            loadFriends();
             loadNotifications();
-            if (selectedEventId) {
-                loadEventLocations(selectedEventId);
-                loadMessages(selectedEventId);
-            }
         }, 10000);
     }
     if (document.getElementById("pushNotifications")) {
@@ -216,8 +243,10 @@ function bindHomeForms() {
     });
     document.getElementById("createEventForm")?.addEventListener("submit", async event => {
         event.preventDefault();
-        const button = event.currentTarget.querySelector('button[type="submit"]');
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
         button.disabled = true;
+        setBackendStatus("Creating event...");
         try {
             const result = await apiRequest("/api/events", {
                 method: "POST",
@@ -230,7 +259,7 @@ function bindHomeForms() {
                     locationId: null
                 }
             });
-            event.currentTarget.reset();
+            form.reset();
             setBackendStatus("Event created.");
             await refreshEvents(result.eventId);
         } catch (error) {
@@ -242,12 +271,13 @@ function bindHomeForms() {
     document.getElementById("inviteForm")?.addEventListener("submit", async event => {
         event.preventDefault();
         if (!selectedEventId) return setBackendStatus("Select an event first.");
+        const form = event.currentTarget;
         try {
             await apiRequest(`/api/events/${selectedEventId}/invitations`, {
                 method: "POST",
                 body: { usernameOrEmail: document.getElementById("inviteIdentity").value.trim() }
             });
-            event.currentTarget.reset();
+            form.reset();
             setBackendStatus("Invitation sent.");
         } catch (error) {
             setBackendStatus(error.message);
@@ -256,11 +286,12 @@ function bindHomeForms() {
     document.getElementById("messageForm")?.addEventListener("submit", async event => {
         event.preventDefault();
         if (!selectedEventId) return setBackendStatus("Select an event first.");
+        const form = event.currentTarget;
         try {
             await apiRequest(`/api/events/${selectedEventId}/messages`, {
                 method: "POST", body: { text: document.getElementById("messageText").value }
             });
-            event.currentTarget.reset();
+            form.reset();
             await loadMessages(selectedEventId);
         } catch (error) {
             setBackendStatus(error.message);
@@ -269,13 +300,14 @@ function bindHomeForms() {
     document.getElementById("pollForm")?.addEventListener("submit", async event => {
         event.preventDefault();
         if (!selectedEventId) return setBackendStatus("Select an event first.");
+        const form = event.currentTarget;
         const options = document.getElementById("pollOptions").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
         try {
             await apiRequest(`/api/events/${selectedEventId}/polls`, {
                 method: "POST",
                 body: { question: document.getElementById("pollQuestion").value.trim(), options }
             });
-            event.currentTarget.reset();
+            form.reset();
             await loadPolls(selectedEventId);
         } catch (error) {
             setBackendStatus(error.message);
@@ -283,22 +315,46 @@ function bindHomeForms() {
     });
     document.getElementById("friendForm")?.addEventListener("submit", async event => {
         event.preventDefault();
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        setFriendsStatus("Sending friend request...");
         try {
-            await apiRequest("/api/friends", {
+            const result = await apiRequest("/api/friends", {
                 method: "POST", body: { identity: document.getElementById("friendIdentity").value.trim() }
             });
-            event.currentTarget.reset();
-            setBackendStatus("Friend request sent.");
+            form.reset();
+            setFriendsStatus(result.status === "incoming_pending"
+                ? "They already sent you a request. Accept it below."
+                : "Friend request sent.");
             await loadFriends();
         } catch (error) {
-            setBackendStatus(error.message);
+            setFriendsStatus(error.message);
+        } finally {
+            button.disabled = false;
         }
     });
+    document.getElementById("refreshFriends")?.addEventListener("click", loadFriends);
     document.getElementById("startLocationSharing")?.addEventListener("click", () => {
         if (selectedEventId) shareEventLocation(selectedEventId);
     });
     document.getElementById("stopLocationSharing")?.addEventListener("click", () => {
         if (selectedEventId) stopEventLocationSharing(selectedEventId);
+    });
+    document.getElementById("deleteEventButton")?.addEventListener("click", async () => {
+        if (!selectedEventId || selectedEvent?.role !== "host") return;
+        if (!window.confirm("Delete this party? Members will be removed, pending invitations revoked, and shared locations cleared.")) return;
+        const deletedEventId = selectedEventId;
+        try {
+            await apiRequest(`/api/events/${deletedEventId}`, { method: "DELETE" });
+            stopLocalLocationTracking(deletedEventId);
+            selectedEventId = null;
+            selectedEvent = null;
+            await refreshEvents();
+            setBackendStatus("Party deleted.");
+        } catch (error) {
+            setBackendStatus(error.message);
+        }
     });
 }
 
@@ -307,13 +363,24 @@ async function refreshEvents(selectEventId = null) {
         const result = await apiRequest("/api/events");
         const list = document.getElementById("eventsList");
         if (!list) return;
+        const previouslySelectedEventId = selectedEventId;
         list.replaceChildren();
         const events = result.events || [];
+        const selectedPartyClosed = previouslySelectedEventId !== null
+            && !events.some(event => event.eventId === previouslySelectedEventId);
+        if (selectedPartyClosed) stopLocalLocationTracking(previouslySelectedEventId);
         if (events.length === 0) {
             appendTextItem(list, "No active events yet. Create one or accept an invitation.");
             selectedEventId = null;
             selectedEvent = null;
+            selectedMapEventId = null;
+            hasFittedMapForSelectedEvent = false;
+            clearEventMemberMarkers();
+            eventMemberColors.clear();
             document.getElementById("activeEventTools").hidden = true;
+            if (previouslySelectedEventId !== null) {
+                setBackendStatus("The selected party is no longer active.");
+            }
             return;
         }
         events.forEach(event => {
@@ -327,19 +394,32 @@ async function refreshEvents(selectEventId = null) {
         });
         const chosen = events.find(event => event.eventId === (selectEventId || selectedEventId)) || events[0];
         selectEvent(chosen);
-        setBackendStatus(`${events.length} active event${events.length === 1 ? "" : "s"} loaded.`);
+        if (selectedPartyClosed) {
+            setBackendStatus("The selected party is no longer active.");
+        } else {
+            setBackendStatus(`${events.length} active event${events.length === 1 ? "" : "s"} loaded.`);
+        }
     } catch (error) {
         setBackendStatus(error.message);
     }
 }
 
 function selectEvent(event) {
+    if (selectedMapEventId !== event.eventId) {
+        clearEventMemberMarkers();
+        eventMemberColors.clear();
+        selectedMapEventId = event.eventId;
+        hasFittedMapForSelectedEvent = false;
+    }
     selectedEvent = event;
     selectedEventId = event.eventId;
     document.getElementById("activeEventTools").hidden = false;
     document.getElementById("activeEventTitle").textContent = event.eventName;
     document.getElementById("inviteForm").hidden = event.role !== "host";
-    updateLocationSharingButtons(Boolean(event.locationSharingEnabled) || locationSharingEventIds.has(event.eventId));
+    document.getElementById("deleteEventButton").hidden = event.role !== "host";
+    // A saved server preference survives reloads, but the browser location
+    // watch does not. Require a click before this tab resumes sharing.
+    updateLocationSharingButtons(locationSharingEventIds.has(event.eventId));
     loadEventLocations(event.eventId);
     loadMessages(event.eventId);
     loadPolls(event.eventId);
@@ -354,6 +434,9 @@ function updateLocationSharingButtons(enabled) {
 
 function browserPosition() {
     return new Promise((resolve, reject) => {
+        if (window.isSecureContext === false) {
+            return reject(new Error("Location sharing requires HTTPS. Localhost is supported for development."));
+        }
         if (!navigator.geolocation) return reject(new Error("Geolocation is not supported."));
         navigator.geolocation.getCurrentPosition(resolve, error => reject(new Error(locationErrorText(error))), {
             enableHighAccuracy: true, maximumAge: 0, timeout: 10000
@@ -419,20 +502,26 @@ async function publishPosition(position) {
 async function stopEventLocationSharing(eventId) {
     try {
         await apiRequest(`/api/events/${eventId}/location-sharing`, { method: "PUT", body: { enabled: false } });
-        locationSharingEventIds.delete(eventId);
+        stopLocalLocationTracking(eventId);
         if (selectedEventId === eventId) updateLocationSharingButtons(false);
         if (selectedEvent) selectedEvent.locationSharingEnabled = false;
         const message = document.getElementById("locationMessage");
         if (message) message.textContent = "Location sharing stopped for this event.";
-        if (!locationSharingEventIds.size) {
-            if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
-            if (locationHeartbeatId !== null) window.clearInterval(locationHeartbeatId);
-            locationWatchId = null;
-            locationHeartbeatId = null;
-        }
         if (selectedEventId === eventId) loadEventLocations(eventId);
     } catch (error) {
         setBackendStatus(error.message);
+    }
+}
+
+function stopLocalLocationTracking(eventId) {
+    locationSharingEventIds.delete(eventId);
+    if (!locationSharingEventIds.size) {
+        if (locationWatchId !== null) navigator.geolocation?.clearWatch?.(locationWatchId);
+        if (locationHeartbeatId !== null) window.clearInterval(locationHeartbeatId);
+        locationWatchId = null;
+        locationHeartbeatId = null;
+        if (ownMarker) map?.removeLayer(ownMarker);
+        ownMarker = null;
     }
 }
 
@@ -442,13 +531,98 @@ async function loadEventLocations(eventId) {
         const list = document.getElementById("memberLocations");
         if (!list || selectedEventId !== eventId) return;
         list.replaceChildren();
-        (result.locations || []).forEach(location => {
-            appendTextItem(list, `${location.username}: ${location.latitude}, ${location.longitude} · ${location.connectionStatus}`);
+        const locations = result.locations || [];
+        const visibleUsers = new Set();
+        locations.forEach(location => {
+            const userId = String(location.userId);
+            visibleUsers.add(userId);
+            if (location.userId === currentUserId && ownMarker) {
+                ownMarker.setLatLng([location.latitude, location.longitude]);
+            } else {
+                upsertEventMemberMarker(location);
+            }
+            const state = location.connectionStatus === "active" ? "sharing live" : "last seen recently";
+            const item = document.createElement("li");
+            const button = document.createElement("button");
+            const swatch = document.createElement("span");
+            button.type = "button";
+            button.className = "member-location-button";
+            button.textContent = `${location.username} · ${state}`;
+            swatch.className = "member-location-swatch";
+            swatch.style.setProperty("--member-marker-color", memberColorFor(userId));
+            swatch.setAttribute("aria-hidden", "true");
+            button.prepend(swatch);
+            button.addEventListener("click", () => focusEventMember(location));
+            item.appendChild(button);
+            list.appendChild(item);
         });
-        if (!result.locations?.length) appendTextItem(list, "No members are sharing a location yet.");
+        for (const [userId, memberMarker] of eventMemberMarkers) {
+            if (!visibleUsers.has(userId)) {
+                map?.removeLayer(memberMarker);
+                eventMemberMarkers.delete(userId);
+            }
+        }
+        if (locations.length === 0) appendTextItem(list, "No members are sharing a location yet.");
+
+        if (!hasFittedMapForSelectedEvent && locations.length) {
+            const points = locations.map(location => [location.latitude, location.longitude]);
+            if (points.length === 1) map?.setView(points[0], Math.max(map.getZoom(), 14));
+            else map?.fitBounds(points, { padding: [28, 28], maxZoom: 15 });
+            hasFittedMapForSelectedEvent = true;
+        }
     } catch (error) {
         setBackendStatus(error.message);
     }
+}
+
+function clearEventMemberMarkers() {
+    for (const memberMarker of eventMemberMarkers.values()) map?.removeLayer(memberMarker);
+    eventMemberMarkers.clear();
+}
+
+function memberColorFor(userId) {
+    const key = String(userId);
+    if (!eventMemberColors.has(key)) {
+        const colorIndex = eventMemberColors.size % memberMarkerPalette.length;
+        eventMemberColors.set(key, memberMarkerPalette[colorIndex]);
+    }
+    return eventMemberColors.get(key);
+}
+
+function focusEventMember(location) {
+    if (!map) return;
+    const point = [location.latitude, location.longitude];
+    const zoom = Math.max(map.getZoom(), 15);
+    if (typeof map.flyTo === "function") map.flyTo(point, zoom, { duration: 0.5 });
+    else map.setView(point, zoom);
+    const memberMarker = eventMemberMarkers.get(String(location.userId))
+        || (location.userId === currentUserId ? ownMarker : null);
+    memberMarker?.openPopup?.();
+}
+
+function upsertEventMemberMarker(location) {
+    initializeMap();
+    if (!map || typeof L === "undefined") return;
+    const userId = String(location.userId);
+    const color = memberColorFor(userId);
+    let memberMarker = eventMemberMarkers.get(userId);
+    if (!memberMarker) {
+        const icon = L.divIcon({
+            className: "map-member-marker-icon",
+            html: `<span class="map-member-pin" style="--member-marker-color:${color}"></span>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+        });
+        memberMarker = L.marker([location.latitude, location.longitude], { icon }).addTo(map);
+        eventMemberMarkers.set(userId, memberMarker);
+    } else {
+        memberMarker.setLatLng([location.latitude, location.longitude]);
+    }
+    memberMarker.setOpacity(location.connectionStatus === "active" ? 1 : 0.55);
+    const popup = document.createElement("span");
+    const label = location.userId === currentUserId ? "You" : location.username;
+    popup.textContent = `${label} · ${location.connectionStatus === "active" ? "Sharing live" : "Last seen recently"}`;
+    memberMarker.bindPopup(popup);
 }
 
 async function loadInvitations() {
@@ -486,17 +660,26 @@ async function loadFriends() {
         if (!list) return;
         list.replaceChildren();
         for (const friend of result.friends || []) {
-            const item = appendTextItem(list, `${friend.username} · ${friend.status} (${friend.direction}) `);
+            const description = friend.status === "accepted"
+                ? `${friend.username} · Friend`
+                : `${friend.username} · request ${friend.direction}`;
+            const item = appendTextItem(list, description + " ");
             if (friend.status === "pending" && friend.direction === "incoming") {
                 for (const decision of ["accept", "decline"]) {
                     const button = document.createElement("button");
                     button.type = "button";
                     button.textContent = decision === "accept" ? "Accept" : "Decline";
                     button.addEventListener("click", async () => {
+                        item.querySelectorAll("button").forEach(action => { action.disabled = true; });
+                        setFriendsStatus(decision === "accept" ? "Accepting request..." : "Declining request...");
                         try {
                             await apiRequest(`/api/friends/${friend.friendshipId}/respond`, { method: "POST", body: { decision } });
                             await loadFriends();
-                        } catch (error) { setBackendStatus(error.message); }
+                            setFriendsStatus(decision === "accept" ? "Friend request accepted." : "Request declined.");
+                        } catch (error) {
+                            button.disabled = false;
+                            setFriendsStatus(error.message);
+                        }
                     });
                     item.appendChild(button);
                 }
@@ -515,6 +698,11 @@ async function loadFriends() {
         }
         if (!(result.friends || []).length) appendTextItem(list, "No friends or requests yet.");
     } catch (error) { setBackendStatus(error.message); }
+}
+
+function setFriendsStatus(message) {
+    const status = document.getElementById("friendsStatus");
+    if (status) status.textContent = message;
 }
 
 async function loadMessages(eventId) {
@@ -954,9 +1142,19 @@ async function logout(event) {
 
 
 
-//Get user location
+// Initialize Leaflet without requesting GPS. A location permission prompt only
+// appears after a member chooses to share their location.
 let map;
-let marker;
+function initializeMap() {
+    const mapElement = document.getElementById("map");
+    if (!mapElement || map || typeof L === "undefined") return;
+    map = L.map(mapElement).setView([39.5, -98.35], 4);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+}
+
+//Get user location
 function getLocation() {
     if (!navigator.geolocation) {
         document.getElementById("locationMessage").textContent =
@@ -982,24 +1180,31 @@ function showPosition(position) {
         return;
     }
 
+    initializeMap();
     if (!map) {
-        map = L.map("map").setView([latitude, longitude], 15);
-
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            { attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
-    } else {
-        map.setView([latitude, longitude], 15);
+        const message = document.getElementById("locationMessage");
+        if (message) message.textContent = "The map could not be loaded.";
+        return;
     }
-    if (marker) {
-        marker.setLatLng([latitude, longitude]);
+    if (selectedEventId && currentUserId !== null) {
+        const currentUserKey = String(currentUserId);
+        const sharedMarker = eventMemberMarkers.get(currentUserKey);
+        if (sharedMarker) {
+            sharedMarker.setLatLng([latitude, longitude]);
+            eventMemberMarkers.delete(currentUserKey);
+            ownMarker = sharedMarker;
+        }
+    }
+    if (ownMarker) {
+        ownMarker.setLatLng([latitude, longitude]);
     } else {
-        marker = L.marker([latitude, longitude])
+        ownMarker = L.marker([latitude, longitude])
             .addTo(map)
-            .bindPopup("You are here!")
-            .openPopup();
+            .bindPopup("You are here!");
     }
-    document.getElementById("locationMessage").textContent =
-        "Your location has been found.";
+    if (!selectedEventId || !hasFittedMapForSelectedEvent) map.setView([latitude, longitude], 15);
+    const message = document.getElementById("locationMessage");
+    if (message) message.textContent = "Your location has been found.";
 }
 
 function locationError(error) {

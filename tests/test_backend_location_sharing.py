@@ -275,7 +275,7 @@ class LocationSharingAPITests(unittest.TestCase):
             "latitude": 40.015,
             "longitude": -105.27,
             "accuracyMeters": 12,
-            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=15),
+            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=45),
         }
 
         response = self.app.get("/api/events/7/locations")

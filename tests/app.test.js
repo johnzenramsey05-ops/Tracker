@@ -109,7 +109,7 @@ test("location success initializes the map and updates its marker on later fixes
         coords: { latitude: 40.016, longitude: -105.271 }
     });
 
-    assert.deepEqual(leaflet.calls.map, ["map"]);
+    assert.deepEqual(leaflet.calls.map, [elements.get("map")]);
     assert.deepEqual(
         leaflet.calls.marker.map(coords => Array.from(coords)),
         [[40.015, -105.2705]]
@@ -124,6 +124,7 @@ test("location success initializes the map and updates its marker on later fixes
             zoom
         })),
         [
+            { coords: [39.5, -98.35], zoom: 4 },
             { coords: [40.015, -105.2705], zoom: 15 },
             { coords: [40.016, -105.271], zoom: 15 }
         ]
@@ -151,6 +152,7 @@ test("invalid GPS coordinates report an error and preserve the last valid map po
         coords: Array.from(coords),
         zoom
     })), [
+        { coords: [39.5, -98.35], zoom: 4 },
         { coords: [40.015, -105.2705], zoom: 15 }
     ]);
     assert.equal(
@@ -172,7 +174,7 @@ test("valid GPS coordinates at the geographic limits are accepted", () => {
         coords: { latitude: 90, longitude: 180 }
     });
 
-    assert.equal(leaflet.calls.setView.length, 2);
+    assert.equal(leaflet.calls.setView.length, 3);
     assert.equal(leaflet.calls.marker.length, 1);
     assert.deepEqual(
         leaflet.calls.setLatLng.map(coords => Array.from(coords)),

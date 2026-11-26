@@ -20,7 +20,7 @@ from backend.database.connection import connect_db
 from backend.validation import validate_registration
 
 MAX_REQUEST_BYTES = 16 * 1024
-LOCATION_INACTIVE_AFTER_SECONDS = 10
+LOCATION_INACTIVE_AFTER_SECONDS = 30
 SESSION_COOKIE = "cybertrak_session"
 CSRF_COOKIE = "cybertrak_csrf"
 FRONTEND_ROOT = Path(__file__).resolve().parents[1]
@@ -476,6 +476,18 @@ def create_app():
         response.delete_cookie(CSRF_COOKIE, path="/api", secure=app.config["SESSION_COOKIE_SECURE"], httponly=False, samesite="Strict")
         return response
 
+    def serialize_event_time(value, separator=None):
+        if value is None:
+            return None
+        # MariaDB's Python connector returns SQL TIME values as timedelta.
+        if isinstance(value, timedelta):
+            return str(value)
+        if hasattr(value, "isoformat"):
+            if separator is not None:
+                return value.isoformat(sep=separator)
+            return value.isoformat()
+        return str(value)
+
     def event_payload(row):
         return {
             "eventId": row[0],
@@ -483,12 +495,12 @@ def create_app():
             "locationId": row[2],
             "eventName": row[3],
             "description": row[4],
-            "eventDate": row[5].isoformat() if row[5] else None,
-            "eventTime": row[6].isoformat() if row[6] else None,
-            "endsAt": row[7].isoformat(sep=" ") if row[7] else None,
+            "eventDate": serialize_event_time(row[5]),
+            "eventTime": serialize_event_time(row[6]),
+            "endsAt": serialize_event_time(row[7], separator=" "),
             "radiusMeters": row[8],
             "status": row[9],
-            "createdAt": row[10].isoformat(sep=" ") if row[10] else None,
+            "createdAt": serialize_event_time(row[10], separator=" "),
             "role": row[11] if len(row) > 11 else None,
             "locationSharingEnabled": bool(row[12]) if len(row) > 12 else False,
         }
@@ -864,6 +876,7 @@ def create_app():
                 "JOIN events e ON e.event_id = lu.event_id "
                 "WHERE lu.event_id = ? AND em.status = 'active' "
                 "AND em.location_sharing_enabled = TRUE AND e.status = 'active' "
+                "AND lu.recorded_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 60 SECOND) "
                 "ORDER BY u.username",
                 (LOCATION_INACTIVE_AFTER_SECONDS, event_id),
             )
@@ -988,10 +1001,12 @@ def create_app():
                     "invitationId": row[0],
                     "eventId": row[1],
                     "eventName": row[2],
-                    "eventDate": row[3].isoformat(),
-                    "eventTime": row[4].isoformat(),
+                    # MariaDB's connector returns TIME as timedelta, so use
+                    # the same serializer as the event list endpoint.
+                    "eventDate": serialize_event_time(row[3]),
+                    "eventTime": serialize_event_time(row[4]),
                     "invitedBy": row[5],
-                    "createdAt": row[6].isoformat(sep=" "),
+                    "createdAt": serialize_event_time(row[6], separator=" "),
                 }
                 for row in cursor.fetchall()
             ]
@@ -1163,6 +1178,59 @@ def create_app():
                 connection.rollback()
             app.logger.exception("Ending event failed")
             return jsonify({"error": "Could not end the event."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.delete("/api/events/<int:event_id>")
+    @authenticated
+    def delete_event(event_id):
+        """Soft-delete a party: hide it, close membership, and clear live locations."""
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT creator_id, status FROM events WHERE event_id = ? FOR UPDATE",
+                (event_id,),
+            )
+            event = cursor.fetchone()
+            if event is None:
+                return jsonify({"error": "Party was not found."}), 404
+            if event[0] != g.current_user["userId"]:
+                return jsonify({"error": "Only the party host can delete it."}), 403
+            if event[1] != "active":
+                return jsonify({"error": "This party is already closed."}), 409
+
+            cursor.execute(
+                "UPDATE eventmembers SET status = 'left', left_at = UTC_TIMESTAMP(), "
+                "location_sharing_enabled = FALSE, location_sharing_started_at = NULL, "
+                "geofence_outside = FALSE WHERE event_id = ? AND status = 'active'",
+                (event_id,),
+            )
+            cursor.execute("DELETE FROM location_updates WHERE event_id = ?", (event_id,))
+            cursor.execute(
+                "UPDATE event_invitations SET status = 'revoked', responded_at = UTC_TIMESTAMP() "
+                "WHERE event_id = ? AND status = 'pending'",
+                (event_id,),
+            )
+            cursor.execute(
+                "DELETE FROM notifications WHERE event_id = ? AND notification_type = 'event_invitation'",
+                (event_id,),
+            )
+            cursor.execute("UPDATE events SET status = 'cancelled' WHERE event_id = ?", (event_id,))
+            connection.commit()
+            return jsonify({"status": "cancelled", "eventId": event_id}), 200
+        except mariadb.Error:
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Deleting party failed")
+            return jsonify({"error": "Could not delete the party."}), 503
         finally:
             if cursor is not None:
                 cursor.close()
