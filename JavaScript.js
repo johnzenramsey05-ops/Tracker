@@ -9,7 +9,6 @@ let locationHeartbeatId = null;
 let sendingLocation = false;
 const locationSharingEventIds = new Set();
 let currentUserId = null;
-let currentUsername = null;
 let ownMarker = null;
 let selectedMapEventId = null;
 let hasFittedMapForSelectedEvent = false;
@@ -28,7 +27,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (localStorage.getItem(DEMO_ACTIVE_KEY) === "true") {
         sessionCsrfToken = "offline-demo";
         currentUserId = 1;
-        currentUsername = readDemoData().profile.username;
         document.body.classList.add("is-authenticated");
         const notice = document.getElementById("demoNotice");
         if (notice) notice.hidden = false;
@@ -48,7 +46,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         const result = await response.json();
         sessionCsrfToken = result.csrfToken || "";
         currentUserId = result.user?.userId ?? null;
-        currentUsername = result.user?.username ?? null;
         document.body.classList.add("is-authenticated");
         await initializeBackendUI();
     } catch {
