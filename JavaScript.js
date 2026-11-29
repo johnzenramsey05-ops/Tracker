@@ -1,4 +1,4 @@
-/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, goToCreateEvent, saveEventDetails, displayEventTime, continueToConfirmation, sendInvitations, openInvitations, acceptInvitation, declineInvitation, addFriends, joinEvent, toggleMenu, shareLocation, SOS, cancelSOS, call911, acceptFriendRequest, declineFriendRequest */
+﻿/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation */
 
 /*=================================================================
 Navigation: login, logout, goToLogin & goToCreateAccount, goBack
@@ -22,7 +22,7 @@ sendRestEmail
 ===================================================================*/
 
 function createAccount() {
-    const userName = document.getElementById("userName").value;
+    const userName = document.getElementById("username").value;
     const firstName = document.getElementById("firstName").value;
     const lastName = document.getElementById("lastName").value;
     const email = document.getElementById("email").value;
@@ -30,7 +30,6 @@ function createAccount() {
     const confirmPassword = document.getElementById("confirmPassword").value;
     const message = document.getElementById("registrationMessage");
     const errors = window.CyberTrakValidation.validateRegistration({
-        userName,
         firstName,
         lastName,
         email,
@@ -542,7 +541,7 @@ function locationError(error) {
 function shareLocation() {
     closePopup();
 
-    if (!navigator.geolocation) {
+    if (navigator.geolocation) {
         document.getElementById("locationMessage").textContent =
             "Geolocation is not supported.";
         return;
@@ -821,9 +820,11 @@ const publicEvents = [
         time: "7:30 PM",
         location: "Rafter's Bar",
         host: "Jane Doe",
-        members:["Jane Doe", "Maria Black", "Cierra Johnson"]
+        members: ["Jane Doe", "Maria Black", "Cierra Johnson"]
     }
 ];
+
+// Display public events
 function displayPublicEvents() {
     const eventsContainer = document.getElementById("publicEvents");
 
@@ -835,34 +836,141 @@ function displayPublicEvents() {
         eventsContainer.innerHTML = "<p>No public events available.</p>";
         return;
     }
+
     eventsContainer.innerHTML = "";
+
+    const joinedEvents = JSON.parse(
+        localStorage.getItem("joinedEvents") || "[]"
+    );
 
     publicEvents.forEach(event => {
         const eventCard = document.createElement("div");
         eventCard.className = "public-event-card";
 
-        eventCard.innerHTML = `
-        <h3>${event.name}</h3>
-        <p>Hosted by ${event.host}</p>
-        <p>${event.date} · ${event.time}</p>
-        <p><strong>Group Members:</strong></p>
-        <p>${event.members.join(", ")}</p>
-        <button type="button" onclick="joinEvent('${event.name}')">
-            Join Event
-        </button>`;
-        
+        const alreadyJoined = joinedEvents.some(
+            item => item.name === event.name
+        );
 
+        eventCard.innerHTML = `
+            <h3>${event.name}</h3>
+            <p>Hosted by ${event.host}</p>
+            <p>${event.date} · ${event.time}</p>
+            <p><strong>Group Members:</strong></p>
+            <p>${event.members.join(", ")}</p>`;
+
+        const joinButton = document.createElement("button");
+        joinButton.type = "button";
+        joinButton.textContent = alreadyJoined
+            ? "Already Joined"
+            : "Join Event";
+
+        joinButton.disabled = alreadyJoined;
+
+        joinButton.addEventListener("click", () => {
+            confirmJoinEvent(event.name);
+        });
+
+        eventCard.appendChild(joinButton);
         eventsContainer.appendChild(eventCard);
     });
 }
+
+// Join an event
+function confirmJoinEvent(eventName) {
+    const selectedEvent = publicEvents.find(
+        event => event.name === eventName
+    );
+
+    if (!selectedEvent) {
+        alert("Event not found.");
+        return;
+    }
+
+    const joinedEvents = JSON.parse(
+        localStorage.getItem("joinedEvents") || "[]"
+    );
+
+    // Prevent duplicate events
+    if (joinedEvents.some(event => event.name === eventName)) {
+        alert("You have already joined this event.");
+        return;
+    }
+
+    // Save the joined event
+    joinedEvents.push(selectedEvent);
+
+    localStorage.setItem(
+        "joinedEvents",
+        JSON.stringify(joinedEvents)
+    );
+
+    alert("Successfully joined " + eventName + "!");
+
+    // Return to homepage
+    window.location.href = "HomePage.html";
+}
+
+// Display joined events on the homepage
+function displayJoinedEvents() {
+    const eventsList = document.getElementById("eventsList");
+
+    if (!eventsList) return;
+
+    const joinedEvents = JSON.parse(
+        localStorage.getItem("joinedEvents") || "[]"
+    );
+
+    if (joinedEvents.length === 0) return;
+
+    // Remove the empty message if no created events exist
+    if (!eventsList.querySelector(".event-card")) {
+        eventsList.innerHTML = "";
+    }
+
+    joinedEvents.forEach(event => {
+        const eventCard = document.createElement("div");
+        eventCard.className = "event-card";
+
+        const eventName = document.createElement("h3");
+        eventName.textContent = event.name;
+
+        const eventDate = document.createElement("p");
+        eventDate.textContent = event.date;
+
+        const eventTime = document.createElement("p");
+        eventTime.textContent = event.time;
+
+        const eventLocation = document.createElement("p");
+        eventLocation.textContent = "📍 " + event.location;
+
+        const eventHost = document.createElement("p");
+        eventHost.textContent = "Hosted by " + event.host;
+
+        const eventStatus = document.createElement("p");
+        eventStatus.textContent = "✓ Successfully Joined";
+
+        eventCard.appendChild(eventName);
+        eventCard.appendChild(eventDate);
+        eventCard.appendChild(eventTime);
+        eventCard.appendChild(eventLocation);
+        eventCard.appendChild(eventHost);
+        eventCard.appendChild(eventStatus);
+
+        eventsList.appendChild(eventCard);
+    });
+}
+
+// Initialize pages
 document.addEventListener("DOMContentLoaded", displayPublicEvents);
 document.addEventListener("DOMContentLoaded", displayInvitations);
-//display event only on the home page
+
+// Display events only on the homepage
 if (document.getElementById("eventsList")) {
     initializeMap();
     displayHomeEvents();
+    displayJoinedEvents();
 
     if (!localStorage.getItem("locationPromptAnswered")) {
-        document.getElementById("popup").classList.add("show");
+        document.getElementById("popup")?.classList.add("show");
     }
 }
