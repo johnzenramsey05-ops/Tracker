@@ -12,9 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -23,8 +23,10 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check JavaScript.js
+          node --check validation.js
           node --check tests/app-fixture.js
           node --check tests/app.test.js
+          node --check tests/frontend-validation.test.js
           node --check tests/integration.test.js
           node --check tests/prd-requirements.test.js
       - name: Lint JavaScript
@@ -33,6 +35,8 @@ jobs:
         run: npm run lint:css
       - name: Run unit tests
         run: npm run test:unit
+      - name: Run registration validation tests
+        run: npm run test:validation
       - name: Run page integration tests
         run: npm run test:integration
       - name: List PRD requirements awaiting implementation

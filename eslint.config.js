@@ -20,6 +20,16 @@ module.exports = [
         }
     },
     {
+        files: ["validation.js"],
+        languageOptions: {
+            sourceType: "script",
+            globals: {
+                ...globals.browser,
+                ...globals.node
+            }
+        }
+    },
+    {
         files: ["tests/**/*.js"],
         languageOptions: {
             globals: globals.node

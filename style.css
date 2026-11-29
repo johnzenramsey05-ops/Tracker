@@ -251,17 +251,6 @@ h1, h2, h3,
     box-shadow: none;
 }
 /*Menu**/
-.menu-button {
-    outline: none !important;
-    box-shadow: none !important;
-}
-
-    .menu-button:focus,
-    .menu-button:active {
-        border: none !important;
-        outline: none !important;
-        box-shadow: none !important;
-    }
 /*menu icon*/
 .menu-container {
     position: relative;
@@ -272,6 +261,8 @@ h1, h2, h3,
 }
 
 .menu-button {
+    outline: none !important;
+    box-shadow: none !important;
     display: flex;
     width: 45px;
     height: 45px;
@@ -773,6 +764,12 @@ select {
     display: flex;
     align-items: center;
     justify-content: center;
+}
+.menu-button:focus,
+.menu-button:active {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
 }
 /*===============================
             INVITATIONS

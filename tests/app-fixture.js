@@ -14,6 +14,18 @@ function createApp(options = {}) {
         style: {},
         value: "",
         textContent: "",
+        classList: {
+            add(value) {
+                this.values.add(value);
+            },
+            remove(value) {
+                this.values.delete(value);
+            },
+            contains(value) {
+                return this.values.has(value);
+            },
+            values: new Set()
+        },
         focus() {
             this.focused = true;
         }
@@ -23,10 +35,12 @@ function createApp(options = {}) {
         "locationMessage",
         "resetEmail",
         "resetMessage",
-        "searchButton",
-        "search-container",
+        "searchContainer",
         "searchInput"
     ]) {
+        elements.set(id, makeElement());
+    }
+    for (const id of options.elementIds || []) {
         elements.set(id, makeElement());
     }
 
@@ -40,16 +54,20 @@ function createApp(options = {}) {
         },
         hidden: false,
         getElementById(id) {
-            if (!elements.has(id)) {
-                elements.set(id, makeElement());
-            }
-            return elements.get(id);
+            return elements.get(id) || null;
         },
         querySelectorAll() {
             return [];
         },
-        querySelector() {
-            return null;
+        querySelector(selector) {
+            return options.selectors && options.selectors[selector] || null;
+        },
+        createElement() {
+            return {
+                classList: {
+                    add() {}
+                }
+            };
         },
         addEventListener(name, callback) {
             listeners[name] = callback;
@@ -76,17 +94,29 @@ function createApp(options = {}) {
         console: { log() {} },
         document,
         localStorage,
+        sessionStorage: createStorage(options.sessionStorage),
         navigator: options.navigator || {},
         window: {
             location: { href: "" },
+            CyberTrakValidation: require("../validation.js"),
             matchMedia() {
                 return matchMedia;
             }
         },
         alert() {},
         L: options.leaflet,
+        setInterval(callback, delay) {
+            timers.push({ callback, delay, active: true });
+            return timers.length;
+        },
+        clearInterval(id) {
+            if (timers[id - 1]) {
+                timers[id - 1].active = false;
+            }
+        },
         Date
     };
+    const timers = [];
     vm.createContext(sandbox);
     vm.runInContext(appScript, sandbox, { filename: "JavaScript.js" });
 
@@ -95,7 +125,24 @@ function createApp(options = {}) {
         elements,
         listeners,
         rootAttributes,
-        storage
+        storage,
+        timers,
+        sessionStorage: sandbox.sessionStorage
+    };
+}
+
+function createStorage(initialValues = {}) {
+    const values = new Map(Object.entries(initialValues));
+    return {
+        getItem(key) {
+            return values.has(key) ? values.get(key) : null;
+        },
+        setItem(key, value) {
+            values.set(key, String(value));
+        },
+        removeItem(key) {
+            values.delete(key);
+        }
     };
 }
 

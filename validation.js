@@ -43,7 +43,7 @@
         if (typeof password !== "string" || !/[0-9]/.test(password)) {
             errors.push("Password must include a number.");
         }
-        if (typeof password !== "string" || !/[^A-Za-z0-9]/.test(password)) {
+        if (typeof password !== "string" || !/[^A-Za-z0-9\s]/.test(password)) {
             errors.push("Password must include a symbol.");
         }
 
@@ -60,6 +60,16 @@
 
     function validateRegistration(fields) {
         const errors = [];
+        if (typeof fields.userName !== "string" || fields.userName.trim() === "") {
+            errors.push("Enter a username.");
+        }
+        if (typeof fields.firstName !== "string" || fields.firstName.trim() === "") {
+            errors.push("Enter a first name.");
+        }
+        if (typeof fields.lastName !== "string" || fields.lastName.trim() === "") {
+            errors.push("Enter a last name.");
+        }
+
         const email = fields.email;
         if (!isValidEmail(email)) {
             errors.push("Enter a valid email address.");
