@@ -1,4 +1,4 @@
-﻿/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation */
+/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, goToCreateEvent, saveEventDetails, displayEventTime, continueToConfirmation, sendInvitations, openInvitations, acceptInvitation, declineInvitation, addFriends, joinEvent, toggleMenu, shareLocation, SOS, cancelSOS, call911, acceptFriendRequest, declineFriendRequest */
 
 /*=================================================================
 Navigation: login, logout, goToLogin & goToCreateAccount, goBack
@@ -22,7 +22,7 @@ sendRestEmail
 ===================================================================*/
 
 function createAccount() {
-    const userName = document.getElementById("username").value;
+    const userName = document.getElementById("userName").value;
     const firstName = document.getElementById("firstName").value;
     const lastName = document.getElementById("lastName").value;
     const email = document.getElementById("email").value;
@@ -30,6 +30,7 @@ function createAccount() {
     const confirmPassword = document.getElementById("confirmPassword").value;
     const message = document.getElementById("registrationMessage");
     const errors = window.CyberTrakValidation.validateRegistration({
+        userName,
         firstName,
         lastName,
         email,
@@ -541,7 +542,7 @@ function locationError(error) {
 function shareLocation() {
     closePopup();
 
-    if (navigator.geolocation) {
+    if (!navigator.geolocation) {
         document.getElementById("locationMessage").textContent =
             "Geolocation is not supported.";
         return;

@@ -1,8 +1,7 @@
 const test = require("node:test");
 
-test.todo("account creation validates required fields and matching credentials");
-test.todo("event creators configure an event location, radius, and duration");
-test.todo("members can join an invited event, while nonmembers cannot view it");
+test.todo("event creators configure and validate an event safety radius and duration");
+test.todo("only authorized members can view events after accepting an invitation");
 test.todo("event creation, joining, and leaving each take no more than three steps");
 test.todo("location sharing starts for event members and stops immediately on leave");
 test.todo("event completion stops sharing and immediately deletes temporary location data");
@@ -15,7 +14,7 @@ test.todo("displayed locations meet the 15-foot accuracy requirement under norma
 test.todo("lost signal preserves the last known location and marks the device inactive within 10 seconds");
 test.todo("reconnection resumes location updates within five seconds");
 test.todo("intentional event departure is distinguished from signal loss or battery shutdown");
-test.todo("SOS is available in one tap and reaches all event members within five seconds");
+test.todo("SOS notifications reach all event members within five seconds");
 test.todo("SOS takes priority over other alerts and transmits only essential data");
 test.todo("an event supports 50 concurrent members without breaching alert and location targets");
 test.todo("passwords are securely hashed and authenticated APIs enforce authorization");

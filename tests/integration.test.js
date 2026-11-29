@@ -80,11 +80,54 @@ test("forgot-password page connects its input, feedback, and back navigation", (
     assert.equal(app.window.location.href, "LoginPage.html");
 });
 
-test("home page location control requests GPS and displays the map result", () => {
+test("create-account form blocks invalid details and accepts valid registration data", () => {
+    const html = loadPage("CreateAccount.html");
+    const { app, elements } = createApp({
+        elementIds: [
+            "userName",
+            "firstName",
+            "lastName",
+            "email",
+            "password",
+            "confirmPassword",
+            "registrationMessage"
+        ]
+    });
+
+    for (const id of [
+        "userName",
+        "firstName",
+        "lastName",
+        "email",
+        "password",
+        "confirmPassword"
+    ]) {
+        assert.match(html, new RegExp(`id=["']${id}["']`));
+    }
+
+    elements.get("userName").value = "   ";
+    elements.get("firstName").value = "Alex";
+    elements.get("lastName").value = "Jones";
+    elements.get("email").value = "alex.jones@example.com";
+    elements.get("password").value = "SecurePass1!";
+    elements.get("confirmPassword").value = "SecurePass1!";
+    clickButton(app, html, "Create Account");
+    assert.match(elements.get("registrationMessage").textContent, /username/i);
+
+    elements.get("userName").value = "alexj";
+    clickButton(app, html, "Create Account");
+    assert.equal(
+        elements.get("registrationMessage").textContent,
+        "Form checks passed. Account creation is not connected yet."
+    );
+});
+
+test("home-page location consent requests GPS and renders a successful fix", () => {
     const html = loadPage("HomePage.html");
     const leaflet = createLeafletMock();
     let successCallback;
     const { app, elements } = createApp({
+        elementIds: ["popup"],
         leaflet: leaflet.leaflet,
         navigator: {
             geolocation: {
@@ -102,7 +145,7 @@ test("home page location control requests GPS and displays the map result", () =
     assert.match(html, /id=["']map["']/);
     assert.match(html, /id=["']locationMessage["']/);
 
-    clickButton(app, html, "My Location");
+    clickButton(app, html, "Allow");
     assert.equal(typeof successCallback, "function");
     successCallback({
         coords: { latitude: 40.015, longitude: -105.2705 }
@@ -113,4 +156,57 @@ test("home page location control requests GPS and displays the map result", () =
         elements.get("locationMessage").textContent,
         "Your location has been found."
     );
+    assert.equal(elements.get("popup").classList.contains("show"), false);
+});
+
+test("home-page SOS button opens the confirmation countdown and can be cancelled", () => {
+    const html = loadPage("HomePage.html");
+    const { app, elements, timers } = createApp({
+        elementIds: ["sosPopup", "countdown"]
+    });
+
+    clickButton(app, html, "SOS");
+    assert.equal(elements.get("sosPopup").style.display, "flex");
+    assert.equal(elements.get("countdown").textContent, 5);
+    assert.equal(timers[0].delay, 1000);
+
+    for (let second = 0; second < 5; second += 1) {
+        timers[0].callback();
+    }
+    assert.equal(elements.get("countdown").textContent, "Need help?");
+    assert.equal(timers[0].active, false);
+
+    clickButton(app, html, "Cancel");
+    assert.equal(elements.get("sosPopup").style.display, "none");
+});
+
+test("event creation saves entered details before continuing to friend selection", () => {
+    const html = loadPage("CreateEvent.html");
+    const { app, elements, sessionStorage } = createApp({
+        elementIds: [
+            "eventName",
+            "eventDate",
+            "startTime",
+            "endTime",
+            "eventLocation"
+        ]
+    });
+
+    elements.get("eventName").value = "Study group";
+    elements.get("eventDate").value = "2026-12-01";
+    elements.get("startTime").value = "18:30";
+    elements.get("endTime").value = "20:00";
+    elements.get("eventLocation").value = "Library";
+
+    clickButton(app, html, "Select Friends");
+
+    assert.deepEqual(JSON.parse(sessionStorage.getItem("eventDraft")), {
+        eventName: "Study group",
+        date: "2026-12-01",
+        startTime: "18:30",
+        endTime: "20:00",
+        location: "Library",
+        selectedFriends: []
+    });
+    assert.equal(app.window.location.href, "SelectFriends.html");
 });
