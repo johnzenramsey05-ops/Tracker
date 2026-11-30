@@ -1,10 +1,6 @@
 const test = require("node:test");
 
-test.todo("event creators configure an event location, radius, and duration");
-test.todo("members can join an invited event, while nonmembers cannot view it");
 test.todo("event creation, joining, and leaving each take no more than three steps");
-test.todo("location sharing starts for event members and stops immediately on leave");
-test.todo("event completion stops sharing and immediately deletes temporary location data");
 test.todo("map providers receive coordinates without user identity or event identifiers");
 test.todo("inside-radius and boundary locations do not create false distance alerts");
 test.todo("outside-radius locations notify event members within five seconds");
@@ -20,6 +16,5 @@ test.todo("an event supports 50 concurrent members without breaching alert and l
 test.todo("passwords are securely hashed and authenticated APIs enforce authorization");
 test.todo("transport uses TLS 1.2 or newer and tokens are short-lived and securely stored");
 test.todo("database operations use parameterized queries and reject unsafe input");
-test.todo("location and movement history are not retained beyond active-event needs");
 test.todo("location tracking requests only essential location and notification permissions");
 test.todo("map loads within two seconds and normal-operation availability meets 99 percent");

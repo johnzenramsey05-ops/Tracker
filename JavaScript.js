@@ -10,6 +10,7 @@ let sendingLocation = false;
 const locationSharingEventIds = new Set();
 let currentUserId = null;
 let ownMarker = null;
+let venuePickerActive = false;
 let selectedMapEventId = null;
 let hasFittedMapForSelectedEvent = false;
 const eventMemberMarkers = new Map();
@@ -245,15 +246,43 @@ function bindHomeForms() {
         button.disabled = true;
         setBackendStatus("Creating event...");
         try {
+            const eventDate = document.getElementById("eventDate").value;
+            const eventTime = document.getElementById("eventTime").value;
+            const durationHours = Number(document.getElementById("eventDurationHours").value);
+            const eventStart = new Date(`${eventDate}T${eventTime}`);
+            const venueName = document.getElementById("eventVenueName").value.trim();
+            const venueAddress = document.getElementById("eventVenueAddress").value.trim();
+            const latitudeText = document.getElementById("eventVenueLatitude").value.trim();
+            const longitudeText = document.getElementById("eventVenueLongitude").value.trim();
+            const hasVenueInput = venueName || venueAddress || latitudeText || longitudeText;
+            if (!Number.isFinite(durationHours) || durationHours < 0.5 || durationHours > 72) {
+                throw new Error("Event duration must be between 0.5 and 72 hours.");
+            }
+            if (!Number.isFinite(eventStart.getTime())) {
+                throw new Error("Enter a valid event date and time.");
+            }
+            let location = null;
+            if (hasVenueInput) {
+                if (!venueName || latitudeText === "" || longitudeText === "") {
+                    throw new Error("A venue needs a name, latitude, and longitude. Choose a point on the map or enter coordinates.");
+                }
+                location = {
+                    name: venueName,
+                    address: venueAddress || null,
+                    latitude: Number(latitudeText),
+                    longitude: Number(longitudeText)
+                };
+            }
             const result = await apiRequest("/api/events", {
                 method: "POST",
                 body: {
                     eventName: document.getElementById("eventName").value.trim(),
                     description: document.getElementById("eventDescription").value.trim() || null,
-                    eventDate: document.getElementById("eventDate").value,
-                    eventTime: document.getElementById("eventTime").value,
+                    eventDate,
+                    eventTime,
+                    endsAt: new Date(eventStart.getTime() + durationHours * 60 * 60 * 1000).toISOString(),
                     radiusMeters: Number(document.getElementById("eventRadius").value),
-                    locationId: null
+                    location
                 }
             });
             form.reset();
@@ -332,6 +361,15 @@ function bindHomeForms() {
         }
     });
     document.getElementById("refreshFriends")?.addEventListener("click", loadFriends);
+    document.getElementById("chooseVenueOnMap")?.addEventListener("click", () => {
+        const status = document.getElementById("venuePickerStatus");
+        if (!map || typeof map.on !== "function") {
+            if (status) status.textContent = "The map is not ready. Enter the venue coordinates manually.";
+            return;
+        }
+        venuePickerActive = true;
+        if (status) status.textContent = "Click the venue on the map to set its coordinates.";
+    });
     document.getElementById("startLocationSharing")?.addEventListener("click", () => {
         if (selectedEventId) shareEventLocation(selectedEventId);
     });
@@ -1149,6 +1187,16 @@ function initializeMap() {
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap contributors"
     }).addTo(map);
+    if (typeof map.on === "function") map.on("click", setVenueCoordinatesFromMap);
+}
+
+function setVenueCoordinatesFromMap(event) {
+    if (!venuePickerActive || !event?.latlng) return;
+    document.getElementById("eventVenueLatitude").value = event.latlng.lat.toFixed(6);
+    document.getElementById("eventVenueLongitude").value = event.latlng.lng.toFixed(6);
+    const status = document.getElementById("venuePickerStatus");
+    if (status) status.textContent = "Venue coordinates selected. Add a venue name before creating the event.";
+    venuePickerActive = false;
 }
 
 //Get user location

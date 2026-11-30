@@ -20,7 +20,11 @@ from backend.database.connection import connect_db
 from backend.validation import validate_registration
 
 MAX_REQUEST_BYTES = 16 * 1024
-LOCATION_INACTIVE_AFTER_SECONDS = 30
+LOCATION_INACTIVE_AFTER_SECONDS = 10
+LOCATION_RETENTION_SECONDS = 60
+LOGIN_FAILURE_LIMIT = 5
+LOGIN_RATE_WINDOW_MINUTES = 15
+LOGIN_LOCKOUT_MINUTES = 15
 SESSION_COOKIE = "cybertrak_session"
 CSRF_COOKIE = "cybertrak_csrf"
 FRONTEND_ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +82,15 @@ def read_json_object():
 
 def digest_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def login_rate_limit_key(scope, value):
+    """Hash a login identity/IP bucket without storing its original value."""
+    secret = os.getenv("LOGIN_RATE_LIMIT_SECRET", "").strip()
+    if not secret or secret.startswith("replace_with_"):
+        secret = os.getenv("DB_PASSWORD") or "local-development"
+    message = f"{scope}:{value}".encode("utf-8")
+    return hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
 
 
 def distance_meters(latitude_a, longitude_a, latitude_b, longitude_b):
@@ -384,6 +397,28 @@ def create_app():
         try:
             connection = connect_db()
             cursor = connection.cursor()
+            normalized_identity = identity.strip().casefold()
+            rate_keys = (
+                login_rate_limit_key("identity", normalized_identity),
+                login_rate_limit_key("ip", request.remote_addr or "unknown"),
+            )
+            cursor.execute(
+                "DELETE FROM login_attempt_limits WHERE updated_at < "
+                "DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY)"
+            )
+            cursor.execute(
+                "SELECT bucket_key, locked_until FROM login_attempt_limits "
+                "WHERE bucket_key IN (?, ?)",
+                rate_keys,
+            )
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            locked_until = [row[1] for row in cursor.fetchall() if row[1] and row[1] > now]
+            if locked_until:
+                retry_after = max(1, math.ceil((min(locked_until) - now).total_seconds()))
+                response = jsonify({"error": "Too many sign-in attempts. Try again later."})
+                response.headers["Retry-After"] = str(retry_after)
+                return response, 429
+
             cursor.execute(
                 "SELECT user_id, fname, lname, email, username, password_hash "
                 "FROM users WHERE username = ? OR email = ? LIMIT 1",
@@ -395,12 +430,47 @@ def create_app():
             except (VerifyMismatchError, VerificationError, InvalidHashError):
                 valid_password = False
             if not valid_password:
+                for bucket_key in rate_keys:
+                    cursor.execute(
+                        "INSERT INTO login_attempt_limits "
+                        "(bucket_key, failed_attempts, window_started_at, locked_until) "
+                        "VALUES (?, 1, UTC_TIMESTAMP(), NULL) "
+                        "ON DUPLICATE KEY UPDATE "
+                        "locked_until = CASE "
+                        f"WHEN window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL {LOGIN_RATE_WINDOW_MINUTES} MINUTE) THEN NULL "
+                        f"WHEN failed_attempts + 1 >= {LOGIN_FAILURE_LIMIT} THEN DATE_ADD(UTC_TIMESTAMP(), INTERVAL {LOGIN_LOCKOUT_MINUTES} MINUTE) "
+                        "ELSE locked_until END, "
+                        "failed_attempts = CASE "
+                        f"WHEN window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL {LOGIN_RATE_WINDOW_MINUTES} MINUTE) THEN 1 "
+                        "ELSE failed_attempts + 1 END, "
+                        "window_started_at = CASE "
+                        f"WHEN window_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL {LOGIN_RATE_WINDOW_MINUTES} MINUTE) "
+                        "THEN UTC_TIMESTAMP() ELSE window_started_at END, "
+                        "updated_at = UTC_TIMESTAMP()",
+                        (bucket_key,),
+                    )
+                cursor.execute(
+                    "SELECT locked_until FROM login_attempt_limits "
+                    "WHERE bucket_key IN (?, ?)",
+                    rate_keys,
+                )
+                locked_until = [row[0] for row in cursor.fetchall() if row[0] and row[0] > now]
+                connection.commit()
+                if locked_until:
+                    retry_after = max(1, math.ceil((min(locked_until) - now).total_seconds()))
+                    response = jsonify({"error": "Too many sign-in attempts. Try again later."})
+                    response.headers["Retry-After"] = str(retry_after)
+                    return response, 429
                 return jsonify({"error": "Invalid username/email or password."}), 401
 
             session_token = secrets.token_urlsafe(32)
             csrf_token = secrets.token_urlsafe(32)
             expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=session_ttl_hours)
             cursor.execute("DELETE FROM user_sessions WHERE expires_at <= UTC_TIMESTAMP()")
+            cursor.execute(
+                "DELETE FROM login_attempt_limits WHERE bucket_key = ?",
+                (rate_keys[0],),
+            )
             cursor.execute(
                 "INSERT INTO user_sessions (user_id, session_token_hash, csrf_token_hash, expires_at) "
                 "VALUES (?, ?, ?, ?)",
@@ -514,10 +584,10 @@ def create_app():
         if error_response:
             return error_response
 
-        allowed = {"eventName", "description", "eventDate", "eventTime", "endsAt", "radiusMeters", "locationId"}
+        allowed = {"eventName", "description", "eventDate", "eventTime", "endsAt", "radiusMeters", "locationId", "location"}
         required = {"eventName", "eventDate", "eventTime"}
         if not required.issubset(data) or not set(data).issubset(allowed):
-            return jsonify({"error": "Provide eventName, eventDate, and eventTime; optional fields are description, endsAt, radiusMeters, and locationId."}), 400
+            return jsonify({"error": "Provide eventName, eventDate, and eventTime; optional fields are description, endsAt, radiusMeters, locationId, and location."}), 400
 
         name = data["eventName"]
         description = data.get("description")
@@ -526,6 +596,7 @@ def create_app():
         ends_at = data.get("endsAt")
         radius = data.get("radiusMeters", 100)
         location_id = data.get("locationId")
+        venue = data.get("location")
         errors = []
 
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
@@ -566,6 +637,38 @@ def create_app():
             isinstance(location_id, bool) or not isinstance(location_id, int) or location_id < 1
         ):
             errors.append("locationId must be a positive integer or null.")
+        if location_id is not None and venue is not None:
+            errors.append("Provide either locationId or location, not both.")
+        if venue is not None:
+            if (
+                not isinstance(venue, dict)
+                or not {"name", "latitude", "longitude"}.issubset(venue)
+                or not set(venue).issubset({"name", "address", "latitude", "longitude"})
+            ):
+                errors.append("location must include name, latitude, and longitude, with optional address.")
+            else:
+                venue_name = venue.get("name")
+                venue_address = venue.get("address")
+                venue_latitude = venue.get("latitude")
+                venue_longitude = venue.get("longitude")
+                if not isinstance(venue_name, str) or not venue_name.strip() or len(venue_name.strip()) > 100:
+                    errors.append("Location name is required and must be 100 characters or fewer.")
+                if venue_address is not None and (
+                    not isinstance(venue_address, str) or len(venue_address) > 150
+                ):
+                    errors.append("Location address must be 150 characters or fewer.")
+                if (
+                    isinstance(venue_latitude, bool)
+                    or not isinstance(venue_latitude, (int, float))
+                    or not -90 <= venue_latitude <= 90
+                ):
+                    errors.append("Location latitude must be a number from -90 to 90.")
+                if (
+                    isinstance(venue_longitude, bool)
+                    or not isinstance(venue_longitude, (int, float))
+                    or not -180 <= venue_longitude <= 180
+                ):
+                    errors.append("Location longitude must be a number from -180 to 180.")
         if errors:
             return jsonify({"errors": errors}), 400
 
@@ -574,7 +677,19 @@ def create_app():
         try:
             connection = connect_db()
             cursor = connection.cursor()
-            if location_id is not None:
+            if venue is not None:
+                cursor.execute(
+                    "INSERT INTO locations (location_name, address, latitude, longitude) "
+                    "VALUES (?, ?, ?, ?)",
+                    (
+                        venue["name"].strip(),
+                        (venue.get("address") or "").strip() or None,
+                        venue["latitude"],
+                        venue["longitude"],
+                    ),
+                )
+                location_id = cursor.lastrowid
+            elif location_id is not None:
                 cursor.execute("SELECT location_id FROM locations WHERE location_id = ?", (location_id,))
                 if cursor.fetchone() is None:
                     return jsonify({"error": "Location was not found."}), 404
@@ -793,6 +908,11 @@ def create_app():
                     accuracy,
                 ),
             )
+            # Every active location update also sweeps expired temporary fixes.
+            cursor.execute(
+                "DELETE FROM location_updates WHERE recorded_at < "
+                f"DATE_SUB(UTC_TIMESTAMP(), INTERVAL {LOCATION_RETENTION_SECONDS} SECOND)"
+            )
             # Only alert when GPS accuracy makes the boundary classification clear.
             # Ambiguous fixes do not change state, preventing boundary jitter spam.
             if (
@@ -866,6 +986,13 @@ def create_app():
             if membership[2] != "active":
                 return jsonify({"error": "This event is no longer active."}), 409
 
+            # Remove old coordinates once they are no longer shown as last-known.
+            cursor.execute(
+                "DELETE FROM location_updates WHERE event_id = ? AND recorded_at < "
+                f"DATE_SUB(UTC_TIMESTAMP(), INTERVAL {LOCATION_RETENTION_SECONDS} SECOND)",
+                (event_id,),
+            )
+
             cursor.execute(
                 "SELECT lu.user_id, u.username, lu.latitude, lu.longitude, "
                 "lu.accuracy_meters, lu.recorded_at, "
@@ -876,7 +1003,7 @@ def create_app():
                 "JOIN events e ON e.event_id = lu.event_id "
                 "WHERE lu.event_id = ? AND em.status = 'active' "
                 "AND em.location_sharing_enabled = TRUE AND e.status = 'active' "
-                "AND lu.recorded_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 60 SECOND) "
+                f"AND lu.recorded_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL {LOCATION_RETENTION_SECONDS} SECOND) "
                 "ORDER BY u.username",
                 (LOCATION_INACTIVE_AFTER_SECONDS, event_id),
             )

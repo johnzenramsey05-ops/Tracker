@@ -68,12 +68,21 @@
             <details>
                 <summary>Create an event</summary>
                 <form id="createEventForm">
-                    <p>Venue selection is not available yet, so boundary alerts remain off for these events.</p>
                     <label>Event name <input id="eventName" maxlength="100" required></label>
                     <label>Description <input id="eventDescription" maxlength="255"></label>
                     <label>Date <input id="eventDate" type="date" required></label>
                     <label>Time <input id="eventTime" type="time" required></label>
+                    <label>Duration (hours) <input id="eventDurationHours" type="number" min="0.5" max="72" step="0.5" value="3" required></label>
                     <label>Boundary radius (meters) <input id="eventRadius" type="number" min="1" max="100000" value="100" required></label>
+                    <fieldset>
+                        <legend>Venue (optional, needed for boundary alerts)</legend>
+                        <label>Venue name <input id="eventVenueName" maxlength="100"></label>
+                        <label>Address <input id="eventVenueAddress" maxlength="150"></label>
+                        <label>Latitude <input id="eventVenueLatitude" type="number" min="-90" max="90" step="any"></label>
+                        <label>Longitude <input id="eventVenueLongitude" type="number" min="-180" max="180" step="any"></label>
+                        <button id="chooseVenueOnMap" type="button">Choose coordinates on map</button>
+                        <p id="venuePickerStatus" role="status" aria-live="polite">Enter coordinates or choose a point on the map.</p>
+                    </fieldset>
                     <button type="submit">Create event</button>
                 </form>
             </details>

@@ -90,7 +90,9 @@ The API starts with:
 - `POST /api/users/register` - validates an account, hashes its password with
   Argon2id, and inserts the account into the `users` table.
 - `POST /api/auth/login` - accepts a username or email and password, then sets
-  a short-lived session cookie.
+  a short-lived session cookie. Five failures per account identity or IP in a
+  15-minute window trigger a 15-minute cooldown; throttled responses include a
+  `Retry-After` header.
 - `GET /api/auth/me` - returns the signed-in account and CSRF token.
 - `POST /api/auth/logout` - revokes the current session; requires the CSRF token
   in the `X-CSRF-Token` request header.
@@ -112,7 +114,8 @@ The API starts with:
 - `GET /api/events/<eventId>/locations` - returns the latest locations for
   opted-in active members, including `connectionStatus` (`active` or
   `inactive` after 10 seconds without an update); only active event members can
-  read them. The last location is retained while marked inactive.
+  read them. Last-known positions are retained for up to 60 seconds, then
+  deleted during a location read or update.
 - `GET /api/notifications?limit=25&unreadOnly=false` - lists the signed-in
   user's newest notifications. `limit` can be 1 through 100.
 - `PUT /api/notifications/<notificationId>/read` - marks one of the signed-in
@@ -151,9 +154,19 @@ Event write requests require the authenticated session cookie and matching
   "eventTime": "18:30",
   "endsAt": "2026-12-04T01:00:00Z",
   "radiusMeters": 100,
-  "locationId": null
+  "location": {
+    "name": "Campus center",
+    "address": "123 College Ave",
+    "latitude": 34.3668,
+    "longitude": -89.5192
+  }
 }
 ```
+
+`location` is optional. The Home form lets the host click the venue on the map
+or enter coordinates. When supplied, the API creates the saved venue row and
+attaches it to the event in the same transaction. The form converts event start
+time and duration into the UTC `endsAt` value.
 
 For location sharing, first opt in for an active event:
 
@@ -172,8 +185,10 @@ The API uses the authenticated account as the location owner and records the
 update time itself. `GET /api/events/<eventId>/locations` returns only the
 latest positions for members who are still active and opted in. Send
 `{"enabled": false}` to stop sharing; this immediately deletes that user's
-current location row. Leaving or ending the event also clears location rows
-and revokes sharing consent.
+current location row. Positions older than 60 seconds are removed during
+location reads and writes; there is no background database scheduler for a
+completely idle application. Leaving or ending the event also clears location
+rows and revokes sharing consent.
 
 Event times use the location's local time; `endsAt`, when provided, is stored
 as UTC. A location must already exist in `locations` before its ID can be
@@ -223,8 +238,13 @@ for login sessions, `databases/migrations/002_event_invitations.sql` for event
 invitations, `databases/migrations/003_event_location_sharing.sql` before
 location sharing, `databases/migrations/004_event_geofence_state.sql` before
 geofence alerts, and `databases/migrations/005_backend_features.sql` for
-preferences, messaging, polls, and SOS cooldown storage. Migration 005 uses
+preferences, messaging, polls, and SOS cooldown storage. Apply
+`databases/migrations/006_login_attempt_limits.sql` to enable login throttling.
+Migration 005 uses
 `CREATE TABLE IF NOT EXISTS` for compatibility with tables already in schema.
+Set `LOGIN_RATE_LIMIT_SECRET` in `backend/.env` to a long random value; if it is
+omitted, the backend derives its HMAC key from `DB_PASSWORD`. The database
+stores keyed hashes rather than raw usernames or IP addresses for rate limits.
 
 The database health endpoint returns a generic error to clients if the
 connection fails; credential and server details stay in the server log.
@@ -270,20 +290,18 @@ geofence alerts and stale-location status, notification listing/read, profile
 preferences, friend requests, event messages/polls, and in-app event SOS alerts.
 The following are not implemented yet:
 
-- Account recovery and login rate limiting. Password hashing is implemented,
-  but the login endpoint currently has no per-account or per-IP throttling.
+- Account recovery. Login throttling is implemented, but password reset still
+  needs a real email provider and one-time reset-token flow.
 - Event editing and additional event administration. Hosts can cancel an
   event, which removes active membership, sharing consent, temporary locations,
   and pending invitations; editing event details and managing individual
   members are not implemented.
 - Push notification delivery. The frontend refreshes active event data every
   10 seconds; inactive status and geofence alerts are in-app only.
-- Venue selection on the frontend. Events created from Home currently have no
-  saved venue coordinates, so they cannot generate geofence boundary alerts.
 - A MariaDB-backed route integration suite. The optional integration check
   currently validates a live connection and required tables/columns.
 - Production deployment protections such as enforced HTTPS, secret management,
-  login/API rate limiting, and operational monitoring. Secure cookies can be
+  API-wide rate limiting, and operational monitoring. Secure cookies can be
   enabled with `SESSION_COOKIE_SECURE=true`, but the app does not enforce HTTPS
   or provide production server configuration. The Flask development server is
   not suitable for deployment.

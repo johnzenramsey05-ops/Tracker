@@ -169,11 +169,69 @@ test("home page displays the authenticated map, menu, and SOS controls", () => {
     assert.match(html, /onclick=["']SOS\(\)["']/);
     assert.match(html, /id=["']eventsList["']/);
     assert.match(html, /id=["']createEventForm["']/);
+    assert.match(html, /id=["']eventVenueLatitude["']/);
+    assert.match(html, /id=["']eventVenueLongitude["']/);
+    assert.match(html, /id=["']eventDurationHours["']/);
+    assert.match(html, /id=["']chooseVenueOnMap["']/);
     assert.match(html, /id=["']startLocationSharing["']/);
     assert.match(html, /id=["']eventMessages["']/);
     assert.match(html, /id=["']eventPolls["']/);
     assert.equal(typeof app.toggleMenu, "function");
     assert.equal(typeof app.SOS, "function");
+});
+
+test("event creation sends venue coordinates, boundary radius, and duration", async () => {
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, status: 201, json: async () => ({ eventId: 8 }) };
+        }
+    });
+    app.refreshEvents = async () => {};
+    app.bindHomeForms();
+
+    const values = {
+        eventName: "Campus meetup",
+        eventDescription: "After class",
+        eventDate: "2026-12-03",
+        eventTime: "18:30",
+        eventDurationHours: "2",
+        eventRadius: "350",
+        eventVenueName: "Campus center",
+        eventVenueAddress: "123 College Ave",
+        eventVenueLatitude: "34.3668",
+        eventVenueLongitude: "-89.5192"
+    };
+    for (const [id, value] of Object.entries(values)) elements.get(id).value = value;
+
+    const form = elements.get("createEventForm");
+    await form.handlers.submit({ preventDefault() {}, currentTarget: form });
+
+    assert.equal(requests[0].url, "/api/events");
+    const body = JSON.parse(requests[0].options.body);
+    assert.equal(body.radiusMeters, 350);
+    assert.equal(body.location.name, "Campus center");
+    assert.equal(body.location.address, "123 College Ave");
+    assert.equal(body.location.latitude, 34.3668);
+    assert.equal(body.location.longitude, -89.5192);
+    assert.equal(
+        Date.parse(body.endsAt) - new Date("2026-12-03T18:30").getTime(),
+        2 * 60 * 60 * 1000
+    );
+});
+
+test("venue map picker fills the event coordinates", () => {
+    const leaflet = createLeafletMock();
+    const { app, elements } = createApp({ leaflet: leaflet.leaflet });
+    app.bindHomeForms();
+    app.initializeMap();
+    elements.get("chooseVenueOnMap").handlers.click();
+    leaflet.calls.events.click({ latlng: { lat: 34.36681234, lng: -89.51923456 } });
+
+    assert.equal(elements.get("eventVenueLatitude").value, "34.366812");
+    assert.equal(elements.get("eventVenueLongitude").value, "-89.519235");
+    assert.match(elements.get("venuePickerStatus").textContent, /coordinates selected/i);
 });
 
 test("frontend location sharing and SOS use the backend event API contract", async () => {

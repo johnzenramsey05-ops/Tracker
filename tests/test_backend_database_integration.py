@@ -27,7 +27,7 @@ class MariaDBSchemaIntegrationTests(unittest.TestCase):
                 columns_by_table.setdefault(table.lower(), set()).add(column.lower())
 
             required_tables = {
-                "users", "user_sessions", "user_preferences", "locations", "events",
+                "users", "user_sessions", "login_attempt_limits", "user_preferences", "locations", "events",
                 "event_invitations", "friends", "eventmembers", "location_updates",
                 "notifications", "messages", "polls", "poll_options", "poll_votes", "sos_alerts",
             }

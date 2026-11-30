@@ -30,10 +30,12 @@ class LifecycleCursor:
         self.database = database
         self.one = None
         self.rows = []
+        self.lastrowid = 0
 
     def execute(self, query, params=()):
         sql = " ".join(query.split()).lower()
         self.one, self.rows = None, []
+        self.lastrowid = 0
 
         if "from user_sessions s join users u" in sql:
             user_id = self.database.sessions.get(params[0])
@@ -45,6 +47,16 @@ class LifecycleCursor:
         elif sql.startswith("select creator_id, status, event_name from events"):
             if params == (self.database.event_id,):
                 self.one = (self.database.creator_id, self.database.event_status, self.database.event_name)
+        elif sql.startswith("insert into locations"):
+            self.database.created_location = params
+            self.lastrowid = 88
+        elif sql.startswith("insert into events"):
+            self.database.created_event = params
+            self.lastrowid = 8
+        elif sql.startswith("insert into eventmembers"):
+            self.database.created_members.append(params)
+            role = "host" if "'host'" in sql else "member"
+            self.database.members[params[1]] = (role, "active", False)
         elif sql.startswith("select creator_id, status from events"):
             if params == (self.database.event_id,):
                 self.one = (self.database.creator_id, self.database.event_status)
@@ -89,8 +101,6 @@ class LifecycleCursor:
                 and invitation["status"] == "pending"
             ):
                 self.one = (invitation["event_id"], self.database.event_status)
-        elif sql.startswith("insert into eventmembers"):
-            self.database.members[params[1]] = ("member", "active", False)
         elif sql.startswith("update event_invitations set status = 'accepted'"):
             if self.database.invitation and self.database.invitation["id"] == params[0]:
                 self.database.invitation["status"] = "accepted"
@@ -166,6 +176,9 @@ class LifecycleDatabase:
         self.invitation = None
         self.notifications = []
         self.locations_cleared = False
+        self.created_location = None
+        self.created_event = None
+        self.created_members = []
         self.csrf = {1: "host-csrf", 2: "invitee-csrf", 3: "outsider-csrf"}
         self.sessions = {
             digest_token("host-session"): 1,
@@ -249,6 +262,48 @@ class EventLifecycleTests(unittest.TestCase):
         response = self.client_for(1).delete("/api/events/7")
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.database.event_status, "active")
+
+    def test_event_creation_saves_venue_radius_and_utc_end_time(self):
+        response = self.client_for(1).post(
+            "/api/events",
+            json={
+                "eventName": "Map test",
+                "eventDate": "2026-12-03",
+                "eventTime": "18:00",
+                "endsAt": "2026-12-04T00:00:00Z",
+                "radiusMeters": 350,
+                "location": {
+                    "name": "Campus center",
+                    "address": "123 College Ave",
+                    "latitude": 34.3668,
+                    "longitude": -89.5192,
+                },
+            },
+            headers=self.csrf_for(1),
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.database.created_location, (
+            "Campus center", "123 College Ave", 34.3668, -89.5192
+        ))
+        self.assertEqual(self.database.created_event[1], 88)
+        self.assertEqual(self.database.created_event[6].isoformat(), "2026-12-04T00:00:00")
+        self.assertEqual(self.database.created_event[7], 350)
+        self.assertEqual(self.database.created_members, [(8, 1)])
+
+    def test_event_creation_rejects_partial_or_invalid_venue(self):
+        response = self.client_for(1).post(
+            "/api/events",
+            json={
+                "eventName": "Map test",
+                "eventDate": "2026-12-03",
+                "eventTime": "18:00",
+                "location": {"name": "Campus center", "latitude": 91, "longitude": -89},
+            },
+            headers=self.csrf_for(1),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIsNone(self.database.created_location)
 
 
 if __name__ == "__main__":

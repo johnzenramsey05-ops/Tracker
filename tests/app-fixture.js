@@ -14,6 +14,16 @@ function createApp(options = {}) {
         style: {},
         value: "",
         textContent: "",
+        handlers: {},
+        addEventListener(name, callback) {
+            this.handlers[name] = callback;
+        },
+        querySelector() {
+            return { disabled: false };
+        },
+        reset() {
+            this.wasReset = true;
+        },
         focus() {
             this.focused = true;
         }
@@ -34,7 +44,19 @@ function createApp(options = {}) {
         "resetMessage",
         "searchButton",
         "search-container",
-        "searchInput"
+        "searchInput",
+        "createEventForm",
+        "eventName",
+        "eventDescription",
+        "eventDate",
+        "eventTime",
+        "eventDurationHours",
+        "eventRadius",
+        "eventVenueName",
+        "eventVenueAddress",
+        "eventVenueLatitude",
+        "eventVenueLongitude",
+        "venuePickerStatus"
     ]) {
         elements.set(id, makeElement());
     }
@@ -130,11 +152,16 @@ function createLeafletMock() {
         setView: [],
         tileLayer: [],
         marker: [],
-        setLatLng: []
+        setLatLng: [],
+        events: {}
     };
     const map = {
         setView(coords, zoom) {
             calls.setView.push({ coords, zoom });
+            return this;
+        },
+        on(name, callback) {
+            calls.events[name] = callback;
             return this;
         }
     };

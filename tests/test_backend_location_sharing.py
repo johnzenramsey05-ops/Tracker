@@ -112,6 +112,15 @@ class MemoryCursor:
                         age_seconds < params[0],
                     )]
         elif normalized.startswith("delete from location_updates"):
+            if "recorded_at <" in normalized:
+                location = self.database.current_location
+                if location is not None and location.get("recordedAt") is not None:
+                    age_seconds = (
+                        datetime.now(timezone.utc).replace(tzinfo=None) - location["recordedAt"]
+                    ).total_seconds()
+                    if age_seconds > 60 and (not params or params[0] == self.database.event_id):
+                        self.database.current_location = None
+                return
             event_id = params[0]
             if "where user_id = ?" in normalized:
                 self.database.current_location = None
@@ -269,13 +278,13 @@ class LocationSharingAPITests(unittest.TestCase):
         self.assertTrue(self.database.geofence_outside)
         self.assertEqual(self.database.geofence_notifications, 1)
 
-    def test_stale_location_is_reported_inactive_but_kept_as_last_position(self):
+    def test_stale_location_is_reported_inactive_while_within_retention_window(self):
         self.database.sharing_enabled = True
         self.database.current_location = {
             "latitude": 40.015,
             "longitude": -105.27,
             "accuracyMeters": 12,
-            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=45),
+            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=15),
         }
 
         response = self.app.get("/api/events/7/locations")
@@ -283,6 +292,20 @@ class LocationSharingAPITests(unittest.TestCase):
         location = response.get_json()["locations"][0]
         self.assertEqual(location["connectionStatus"], "inactive")
         self.assertEqual(location["latitude"], 40.015)
+
+    def test_expired_location_is_deleted_from_database_when_locations_are_read(self):
+        self.database.sharing_enabled = True
+        self.database.current_location = {
+            "latitude": 40.015,
+            "longitude": -105.27,
+            "accuracyMeters": 12,
+            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=75),
+        }
+
+        response = self.app.get("/api/events/7/locations")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["locations"], [])
+        self.assertIsNone(self.database.current_location)
 
     def test_location_cannot_be_updated_without_opt_in_or_for_another_user(self):
         response = self.app.put(

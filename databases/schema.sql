@@ -29,6 +29,17 @@ CREATE TABLE user_sessions (
         REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE login_attempt_limits (
+    bucket_key CHAR(64) NOT NULL PRIMARY KEY,
+    failed_attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    window_started_at DATETIME NOT NULL,
+    locked_until DATETIME,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+    KEY login_attempt_limits_updated_idx (updated_at),
+    KEY login_attempt_limits_locked_idx (locked_until)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE user_preferences (
     user_id INT NOT NULL PRIMARY KEY,
     push_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,
@@ -132,7 +143,8 @@ CREATE TABLE eventmembers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Store only the latest position for each active event member, never a trail.
--- Python must delete this row when a member leaves and when an event ends.
+-- Python deletes it when sharing stops, a member leaves, an event ends, or the
+-- stored position expires.
 CREATE TABLE location_updates (
     event_id INT NOT NULL,
     user_id INT NOT NULL,
