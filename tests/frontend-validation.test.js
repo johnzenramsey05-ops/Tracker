@@ -49,6 +49,7 @@ test("accepts a 12-character password with capital, number, and symbol", () => {
 
 test("accepts registration at the 12-character password boundary", () => {
     assert.deepEqual(validateRegistration({
+        username: "alexj",
         firstName: "Alex",
         lastName: "Jones",
         email: "alex.jones+test@gmail.com",
@@ -95,6 +96,7 @@ test("registration rejects a valid email when the 12-character password contains
     assert.equal(password.length, 12);
 
     const errors = validateRegistration({
+        username: "alexj",
         firstName: "Alex",
         lastName: "Jones",
         email: "alex@yahoo.com",
@@ -106,6 +108,7 @@ test("registration rejects a valid email when the 12-character password contains
 
 test("registration validation rejects invalid email and mismatched passwords", () => {
     const errors = validateRegistration({
+        username: "alexj",
         firstName: "Alex",
         lastName: "Jones",
         email: "not-an-email",
@@ -132,6 +135,7 @@ test("registration rejects whitespace that the backend does not accept", () => {
 
 test("regression: registration must reject missing required names", () => {
     const errors = validateRegistration({
+        username: "alexj",
         firstName: " ",
         lastName: "",
         email: "alex.jones@gmail.com",
@@ -140,4 +144,20 @@ test("regression: registration must reject missing required names", () => {
     });
     assert.ok(errors.some(error => error.includes("first name")));
     assert.ok(errors.some(error => error.includes("last name")));
+});
+
+test("registration rejects a missing or whitespace-only username", () => {
+    const fields = {
+        username: "   ",
+        firstName: "Alex",
+        lastName: "Jones",
+        email: "alex.jones@gmail.com",
+        password: "SecurePass1!",
+        confirmPassword: "SecurePass1!"
+    };
+
+    assert.ok(validateRegistration(fields).some(error => error.includes("username")));
+
+    fields.username = "alexj";
+    assert.deepEqual(validateRegistration(fields), []);
 });

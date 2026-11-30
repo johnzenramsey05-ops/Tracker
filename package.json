@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "lint": "npm run lint:js && npm run lint:css",
-    "lint:js": "eslint JavaScript.js tests",
+    "lint:js": "eslint JavaScript.js validation.js tests",
     "lint:css": "stylelint \"*.css\"",
     "test": "node --test --test-reporter=spec tests/*.test.js",
     "test:unit": "node --test --test-reporter=spec tests/app.test.js",
+    "test:validation": "node --test --test-reporter=spec tests/frontend-validation.test.js",
     "test:integration": "node --test --test-reporter=spec tests/integration.test.js",
     "test:prd": "node --test --test-reporter=spec tests/prd-requirements.test.js"
   },

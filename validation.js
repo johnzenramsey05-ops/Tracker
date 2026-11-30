@@ -71,9 +71,9 @@
                 errors.push(`${label} name must be 50 characters or fewer.`);
             }
         }
-        if (fields.username !== undefined &&
-            (typeof fields.username !== "string" ||
-             !/^[A-Za-z0-9_.-]{3,50}$/.test(fields.username))) {
+        if (typeof fields.username !== "string" || !fields.username.trim()) {
+            errors.push("Enter a username.");
+        } else if (!/^[A-Za-z0-9_.-]{3,50}$/.test(fields.username.trim())) {
             errors.push("Username must be 3 to 50 characters and use only letters, numbers, dots, hyphens, or underscores.");
         }
         const email = fields.email;
