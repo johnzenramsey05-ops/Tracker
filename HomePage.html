@@ -93,6 +93,7 @@
             <div id="activeEventTools" hidden>
                 <h2 id="activeEventTitle">Selected event</h2>
                 <button id="deleteEventButton" type="button" hidden>Delete party</button>
+                <button id="leaveEventButton" type="button" hidden>Leave party</button>
                 <p>Each member must choose Share my location to appear on this map. You can stop sharing at any time.</p>
                 <button id="startLocationSharing" type="button">Share my location with this event</button>
                 <button id="stopLocationSharing" type="button" hidden>Stop sharing with this event</button>
@@ -170,11 +171,10 @@
         <div id="sosPopup" class="sos-popup">
             <div class="sos-content">
                 <h2>Emergency Assistance</h2>
-                <p>Notify active members of the selected event. This does not contact emergency services.</p>
-                <h1 id="countdown">5</h1>
+                <p>Send an alert to the active members of the selected event. This does not contact emergency services.</p>
+                <h1 id="countdown" role="status" aria-live="polite">Ready</h1>
                 <p id="sosMessage" role="status" aria-live="polite"></p>
-                <button onclick="cancelSOS()">Cancel</button>
-                <button id="sendSOSButton" type="button" onclick="sendEventSOS()" disabled>Notify event members</button>
+                <button type="button" onclick="cancelSOS()">Close</button>
                 <button onclick="call911()">Call 911</button>
             </div>
         </div>

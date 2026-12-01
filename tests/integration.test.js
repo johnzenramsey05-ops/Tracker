@@ -180,6 +180,53 @@ test("home page displays the authenticated map, menu, and SOS controls", () => {
     assert.equal(typeof app.SOS, "function");
 });
 
+test("map tiles use only tile coordinates and initialization requests no location permission", () => {
+    let gpsPermissionRequests = 0;
+    const leaflet = createLeafletMock();
+    const { app } = createApp({
+        leaflet: leaflet.leaflet,
+        navigator: {
+            geolocation: {
+                getCurrentPosition() { gpsPermissionRequests += 1; },
+                watchPosition() { gpsPermissionRequests += 1; }
+            }
+        }
+    });
+
+    app.initializeMap();
+
+    assert.equal(leaflet.calls.tileLayer.length, 1);
+    assert.equal(
+        leaflet.calls.tileLayer[0].url,
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    );
+    assert.deepEqual(Object.keys(leaflet.calls.tileLayer[0].options), ["attribution"]);
+    assert.equal(gpsPermissionRequests, 0);
+});
+
+test("location sharing requests GPS only after the user starts sharing", async () => {
+    let gpsPermissionRequests = 0;
+    const geolocation = {
+        getCurrentPosition(success) {
+            gpsPermissionRequests += 1;
+            success({ coords: { latitude: 34.2, longitude: -89.5, accuracy: 5 } });
+        },
+        watchPosition() { return 1; },
+        clearWatch() {}
+    };
+    const { app, elements, run } = createApp({
+        navigator: { geolocation },
+        fetch: async () => ({ ok: true, status: 200, json: async () => ({}) })
+    });
+    await run("selectedEventId = 7");
+    app.bindHomeForms();
+
+    assert.equal(gpsPermissionRequests, 0);
+    await elements.get("startLocationSharing").handlers.click();
+    assert.equal(gpsPermissionRequests, 1);
+    assert.equal(frontendScript.includes("Notification.requestPermission"), false);
+});
+
 test("event creation sends venue coordinates, boundary radius, and duration", async () => {
     const requests = [];
     const { app, elements } = createApp({

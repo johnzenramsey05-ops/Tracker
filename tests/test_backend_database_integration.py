@@ -1,7 +1,4 @@
-"""Read-only smoke test for a configured MariaDB and applied schema.
-
-Set RUN_DB_INTEGRATION=1 to opt in. This test does not insert or change data.
-"""
+"""Read-only smoke test for configured PostgreSQL and applied CyberTrak schema."""
 
 import os
 import unittest
@@ -9,8 +6,8 @@ import unittest
 RUN_DB_INTEGRATION = os.getenv("RUN_DB_INTEGRATION") == "1"
 
 
-@unittest.skipUnless(RUN_DB_INTEGRATION, "set RUN_DB_INTEGRATION=1 to test MariaDB")
-class MariaDBSchemaIntegrationTests(unittest.TestCase):
+@unittest.skipUnless(RUN_DB_INTEGRATION, "set RUN_DB_INTEGRATION=1 to test PostgreSQL")
+class PostgreSQLSchemaIntegrationTests(unittest.TestCase):
     def test_database_connection_and_required_schema(self):
         from backend.database.connection import connect_db
 
@@ -19,8 +16,8 @@ class MariaDBSchemaIntegrationTests(unittest.TestCase):
         try:
             cursor = connection.cursor()
             cursor.execute(
-                "SELECT TABLE_NAME, COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS "
-                "WHERE TABLE_SCHEMA = DATABASE()"
+                "SELECT table_name, column_name FROM information_schema.columns "
+                "WHERE table_schema = current_schema()"
             )
             columns_by_table = {}
             for table, column in cursor.fetchall():
@@ -36,7 +33,7 @@ class MariaDBSchemaIntegrationTests(unittest.TestCase):
             self.assertTrue(
                 {"location_sharing_enabled", "location_sharing_started_at", "geofence_outside"}
                 <= columns_by_table["eventmembers"],
-                "Apply migrations 003 and 004 to eventmembers.",
+                "Apply databases/schema.sql to the new PostgreSQL database.",
             )
         finally:
             if cursor is not None:

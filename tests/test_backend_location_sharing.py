@@ -7,23 +7,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 
-# The route tests replace connect_db with an in-memory fake. Keep lightweight
-# import stubs only when optional connector packages are absent.
-try:
-    import mariadb  # noqa: F401
-except ImportError:
-    mariadb_stub = types.ModuleType("mariadb")
-    mariadb_stub.Error = type("MariaDBError", (Exception,), {})
-    mariadb_stub.IntegrityError = type("MariaDBIntegrityError", (mariadb_stub.Error,), {})
-    mariadb_stub.connect = lambda **_kwargs: None
-    sys.modules["mariadb"] = mariadb_stub
-
-try:
-    import sshtunnel  # noqa: F401
-except ImportError:
-    sshtunnel_stub = types.ModuleType("sshtunnel")
-    sshtunnel_stub.SSHTunnelForwarder = object
-    sys.modules["sshtunnel"] = sshtunnel_stub
+from postgres_stub import *  # noqa: F403
 
 from backend.app import create_app, digest_token  # noqa: E402
 
@@ -71,12 +55,24 @@ class MemoryCursor:
         elif normalized.startswith("insert into notifications (user_id, event_id, notification_type, message) select"):
             self.database.geofence_notifications += 1
         elif normalized.startswith("select notification_id, event_id, notification_type"):
+            self.database.notification_priority_query = (
+                "order by case when notification_type = 'event_sos' then 0 else 1 end"
+                in normalized
+            )
             user_id = params[0]
             unread_only = "and is_read = false" in normalized
             matches = [
                 item for item in self.database.notifications
                 if item["user_id"] == user_id and (not unread_only or not item["is_read"])
             ]
+            matches.sort(
+                key=lambda item: (
+                    item["type"] == "event_sos",
+                    item["created_at"],
+                    item["id"],
+                ),
+                reverse=True,
+            )
             self.rows = [
                 (item["id"], item["event_id"], item["type"], item["message"], item["is_read"], item["created_at"])
                 for item in matches[:params[-1]]
@@ -122,7 +118,7 @@ class MemoryCursor:
                         self.database.current_location = None
                 return
             event_id = params[0]
-            if "where user_id = ?" in normalized:
+            if "where user_id = %s" in normalized:
                 self.database.current_location = None
                 return
             if len(params) == 2:
@@ -194,6 +190,7 @@ class MemoryDatabase:
         self.geofence_outside = False
         self.geofence_notifications = 0
         self.current_location = None
+        self.notification_priority_query = False
         self.csrf_token = "test-csrf-token"
         self.notifications = [
             {
@@ -293,6 +290,24 @@ class LocationSharingAPITests(unittest.TestCase):
         self.assertEqual(location["connectionStatus"], "inactive")
         self.assertEqual(location["latitude"], 40.015)
 
+    def test_location_connection_status_changes_at_ten_second_threshold(self):
+        self.database.sharing_enabled = True
+        for age_seconds, expected_status in ((9, "active"), (11, "inactive")):
+            with self.subTest(age_seconds=age_seconds):
+                self.database.current_location = {
+                    "latitude": 40.0,
+                    "longitude": -105.0,
+                    "accuracyMeters": 5,
+                    "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None)
+                    - timedelta(seconds=age_seconds),
+                }
+                response = self.app.get("/api/events/7/locations")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.get_json()["locations"][0]["connectionStatus"],
+                    expected_status,
+                )
+
     def test_expired_location_is_deleted_from_database_when_locations_are_read(self):
         self.database.sharing_enabled = True
         self.database.current_location = {
@@ -372,6 +387,40 @@ class LocationSharingAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.database.geofence_notifications, 2)
 
+    def test_inside_boundary_uncertainty_and_missing_accuracy_do_not_false_alert(self):
+        self.database.sharing_enabled = True
+        headers = self.csrf_headers
+
+        inside = self.app.put(
+            "/api/events/7/location",
+            json={"latitude": 40.0002, "longitude": -105, "accuracyMeters": 5},
+            headers=headers,
+        )
+        self.assertEqual(inside.status_code, 200)
+        self.assertEqual(inside.get_json()["geofence"], "inside")
+        self.assertFalse(self.database.geofence_outside)
+        self.assertEqual(self.database.geofence_notifications, 0)
+
+        boundary_overlap = self.app.put(
+            "/api/events/7/location",
+            json={"latitude": 40.0009, "longitude": -105, "accuracyMeters": 5},
+            headers=headers,
+        )
+        self.assertEqual(boundary_overlap.status_code, 200)
+        self.assertEqual(boundary_overlap.get_json()["geofence"], "ambiguous")
+        self.assertFalse(self.database.geofence_outside)
+        self.assertEqual(self.database.geofence_notifications, 0)
+
+        missing_accuracy = self.app.put(
+            "/api/events/7/location",
+            json={"latitude": 40.002, "longitude": -105},
+            headers=headers,
+        )
+        self.assertEqual(missing_accuracy.status_code, 200)
+        self.assertEqual(missing_accuracy.get_json()["geofence"], "unknown_accuracy")
+        self.assertFalse(self.database.geofence_outside)
+        self.assertEqual(self.database.geofence_notifications, 0)
+
     def test_opt_out_deletes_current_location(self):
         self.database.sharing_enabled = True
         self.database.current_location = {
@@ -413,6 +462,7 @@ class LocationSharingAPITests(unittest.TestCase):
             "/api/events/7/leave", headers=self.csrf_headers
         )
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.database.member_status, "left")
         self.assertFalse(self.database.sharing_enabled)
         self.assertIsNone(self.database.current_location)
 
@@ -448,6 +498,23 @@ class LocationSharingAPITests(unittest.TestCase):
             "/api/notifications/32/read", json={}, headers=self.csrf_headers
         )
         self.assertEqual(response.status_code, 404)
+
+    def test_sos_notifications_are_returned_ahead_of_routine_notifications(self):
+        self.database.notifications.append({
+            "id": 33,
+            "user_id": 1,
+            "event_id": 7,
+            "type": "event_sos",
+            "message": "Alice requested help in your event.",
+            "is_read": False,
+            "created_at": datetime(2026, 11, 22, 11, 0),
+        })
+
+        response = self.app.get("/api/notifications?limit=10")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["notifications"][0]["type"], "event_sos")
+        self.assertTrue(self.database.notification_priority_query)
 
     def test_notification_query_and_mutation_inputs_are_validated(self):
         for query in ("?limit=0", "?limit=101", "?limit=abc", "?unreadOnly=yes"):
