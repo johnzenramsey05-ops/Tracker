@@ -18,7 +18,7 @@
         <section class="friends-content">
             <h2>Invite Friends</h2>
             <p>Select the friends you want to invite to your event.</p>
-            
+
             <div id="friendsList" class="friends-list">
                 <!--friends will be added with js-->
             </div>
@@ -27,12 +27,13 @@
                 <span id="selectedCount">0 friends selected</span>
             </div>
 
-            <button onclick="continueToConfirmation()">
+            <button id="continueButton" class="continue-button"
+                    onclick="continueToConfirmation()" disabled>
                 Continue
             </button>
 
         </section>
-        
+
     </div>
 
     <script src="JavaScript.js" defer></script>

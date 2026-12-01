@@ -2,19 +2,37 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { createApp, createLeafletMock } = require("./app-fixture");
 
-test("navigation actions lead to their corresponding pages", () => {
+test("page navigation actions lead to their corresponding pages", () => {
     const { app } = createApp();
 
-    app.login();
-    assert.equal(app.window.location.href, "HomePage.html");
     app.forgotPassword();
     assert.equal(app.window.location.href, "ForgotPassword.html");
     app.goToCreateAccount();
     assert.equal(app.window.location.href, "CreateAccount.html");
     app.goToLogin();
     assert.equal(app.window.location.href, "LoginPage.html");
-    app.logout();
-    assert.equal(app.window.location.href, "LoginPage.html");
+});
+
+test("login submits the credentials to the API before opening the home page", async () => {
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, json: async () => ({ csrfToken: "csrf-test" }) };
+        }
+    });
+    elements.get("usernameOrEmail").value = "alex@example.com";
+    elements.get("password").value = "SafeExample9!";
+
+    await app.login();
+
+    assert.equal(requests[0].url, "/api/auth/login");
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+        usernameOrEmail: "alex@example.com",
+        password: "SafeExample9!"
+    });
+    assert.equal(requests[0].options.credentials, "same-origin");
+    assert.equal(app.window.location.href, "HomePage.html");
 });
 
 test("password reset rejects blank input and accepts a nonblank address", () => {
@@ -36,17 +54,20 @@ test("password reset rejects blank input and accepts a nonblank address", () => 
 
 test("search opens and focuses the input, then clears and closes", () => {
     const { app, elements } = createApp();
-    const container = elements.get("searchContainer");
+    const searchButton = elements.get("searchButton");
+    const container = elements.get("search-container");
     const input = elements.get("searchInput");
 
     app.openSearch();
-    assert.equal(container.classList.contains("active"), true);
+    assert.equal(searchButton.style.display, "none");
+    assert.equal(container.style.display, "flex");
     assert.equal(input.focused, true);
 
     input.value = "friends nearby";
     app.closeSearch();
     assert.equal(input.value, "");
-    assert.equal(container.classList.contains("active"), false);
+    assert.equal(container.style.display, "none");
+    assert.equal(searchButton.style.display, "flex");
 });
 
 test("location reports unsupported browsers without attempting a request", () => {
@@ -88,7 +109,7 @@ test("location success initializes the map and updates its marker on later fixes
         coords: { latitude: 40.016, longitude: -105.271 }
     });
 
-    assert.deepEqual(leaflet.calls.map, ["map"]);
+    assert.deepEqual(leaflet.calls.map, [elements.get("map")]);
     assert.deepEqual(
         leaflet.calls.marker.map(coords => Array.from(coords)),
         [[40.015, -105.2705]]
@@ -103,6 +124,7 @@ test("location success initializes the map and updates its marker on later fixes
             zoom
         })),
         [
+            { coords: [39.5, -98.35], zoom: 4 },
             { coords: [40.015, -105.2705], zoom: 15 },
             { coords: [40.016, -105.271], zoom: 15 }
         ]
@@ -130,6 +152,7 @@ test("invalid GPS coordinates report an error and preserve the last valid map po
         coords: Array.from(coords),
         zoom
     })), [
+        { coords: [39.5, -98.35], zoom: 4 },
         { coords: [40.015, -105.2705], zoom: 15 }
     ]);
     assert.equal(
@@ -151,7 +174,7 @@ test("valid GPS coordinates at the geographic limits are accepted", () => {
         coords: { latitude: 90, longitude: 180 }
     });
 
-    assert.equal(leaflet.calls.setView.length, 2);
+    assert.equal(leaflet.calls.setView.length, 3);
     assert.equal(leaflet.calls.marker.length, 1);
     assert.deepEqual(
         leaflet.calls.setLatLng.map(coords => Array.from(coords)),

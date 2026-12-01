@@ -46,6 +46,9 @@
         if (typeof password !== "string" || !/[^A-Za-z0-9\s]/.test(password)) {
             errors.push("Password must include a symbol.");
         }
+        if (typeof password === "string" && /\s/.test(password)) {
+            errors.push("Password must not contain whitespace.");
+        }
 
         const normalizedPassword = typeof password === "string" ? password.toLowerCase() : "";
         const names = [firstName, lastName]
@@ -60,16 +63,19 @@
 
     function validateRegistration(fields) {
         const errors = [];
-        if (typeof fields.userName !== "string" || fields.userName.trim() === "") {
+        for (const [field, label] of [["firstName", "First"], ["lastName", "Last"]]) {
+            const value = fields[field];
+            if (typeof value !== "string" || !value.trim()) {
+                errors.push(`Your ${label.toLowerCase()} name is required.`);
+            } else if (value.trim().length > 50) {
+                errors.push(`${label} name must be 50 characters or fewer.`);
+            }
+        }
+        if (typeof fields.username !== "string" || !fields.username.trim()) {
             errors.push("Enter a username.");
+        } else if (!/^[A-Za-z0-9_.-]{3,50}$/.test(fields.username.trim())) {
+            errors.push("Username must be 3 to 50 characters and use only letters, numbers, dots, hyphens, or underscores.");
         }
-        if (typeof fields.firstName !== "string" || fields.firstName.trim() === "") {
-            errors.push("Enter a first name.");
-        }
-        if (typeof fields.lastName !== "string" || fields.lastName.trim() === "") {
-            errors.push("Enter a last name.");
-        }
-
         const email = fields.email;
         if (!isValidEmail(email)) {
             errors.push("Enter a valid email address.");

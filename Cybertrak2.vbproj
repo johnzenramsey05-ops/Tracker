@@ -106,7 +106,6 @@
     <Content Include="HomePage.html" />
     <Content Include="Invitations.html" />
     <Content Include="JavaScript.js" />
-    <Content Include="JoinEvent.html" />
     <Content Include="LocationPermissions.html" />
     <Content Include="LoginPage.html" />
     <Content Include="ManageConsent.html" />

@@ -14,17 +14,19 @@
         <h1>Welcome to Cybertrak! </h1>
         <main>
             <h2> Login</h2>
-            <label for="email">
-                Email<span class="required">*</span>
+            <label for="usernameOrEmail">
+                Username or Email<span class="required">*</span>
             </label>
-            <input type="email" id="email" required />
+            <input type="text" id="usernameOrEmail" autocomplete="username" required />
 
             <label for="password">
                 Password <span class="required">*</span>
             </label>
-            <input type="password" id="password" required />
+            <input type="password" id="password" autocomplete="current-password" required />
 
-            <button onclick="login()" class="primary-button">
+            <p id="loginMessage" role="status" aria-live="polite"></p>
+
+            <button type="button" onclick="login()" class="primary-button">
                 Login
             </button>
 
@@ -35,6 +37,11 @@
             <button onclick="goToCreateAccount()" class="secondary-button">
                 Create Account
             </button>
+
+            <button type="button" onclick="enterDemoMode()" class="secondary-button">
+                Try Offline Demo
+            </button>
+            <p>Demo data stays in this browser and is not saved to MariaDB.</p>
 
         </main>
 

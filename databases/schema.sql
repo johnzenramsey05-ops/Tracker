@@ -14,6 +14,42 @@ CREATE TABLE users (
     UNIQUE KEY users_username_uq (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Store session token hashes so database access alone cannot replay a cookie.
+CREATE TABLE user_sessions (
+    session_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    session_token_hash CHAR(64) NOT NULL,
+    csrf_token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY user_sessions_token_uq (session_token_hash),
+    KEY user_sessions_user_expiry_idx (user_id, expires_at),
+    KEY user_sessions_expiry_idx (expires_at),
+    CONSTRAINT user_sessions_user_fk FOREIGN KEY (user_id)
+        REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE login_attempt_limits (
+    bucket_key CHAR(64) NOT NULL PRIMARY KEY,
+    failed_attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    window_started_at DATETIME NOT NULL,
+    locked_until DATETIME,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+    KEY login_attempt_limits_updated_idx (updated_at),
+    KEY login_attempt_limits_locked_idx (locked_until)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE user_preferences (
+    user_id INT NOT NULL PRIMARY KEY,
+    push_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    appearance VARCHAR(20) NOT NULL DEFAULT 'system'
+        CHECK (appearance IN ('system', 'automatic', 'light', 'dark')),
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT user_preferences_user_fk FOREIGN KEY (user_id)
+        REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Saved venue/event locations. These are separate from temporary member GPS.
 CREATE TABLE locations (
     location_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -50,6 +86,25 @@ CREATE TABLE events (
         REFERENCES locations(location_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE event_invitations (
+    invitation_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    invited_user_id INT NOT NULL,
+    invited_by INT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'declined', 'revoked')),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    responded_at DATETIME,
+    UNIQUE KEY event_invitations_event_user_uq (event_id, invited_user_id),
+    KEY event_invitations_user_status_idx (invited_user_id, status, created_at),
+    CONSTRAINT event_invitations_event_fk FOREIGN KEY (event_id)
+        REFERENCES events(event_id) ON DELETE CASCADE,
+    CONSTRAINT event_invitations_user_fk FOREIGN KEY (invited_user_id)
+        REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT event_invitations_inviter_fk FOREIGN KEY (invited_by)
+        REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE friends (
     friendship_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
@@ -74,6 +129,9 @@ CREATE TABLE eventmembers (
         CHECK (role IN ('host', 'member')),
     status VARCHAR(30) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'left')),
+    location_sharing_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    location_sharing_started_at DATETIME,
+    geofence_outside BOOLEAN NOT NULL DEFAULT FALSE,
     joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     left_at DATETIME,
     UNIQUE KEY eventmembers_event_user_uq (event_id, user_id),
@@ -85,7 +143,8 @@ CREATE TABLE eventmembers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Store only the latest position for each active event member, never a trail.
--- Python must delete this row when a member leaves and when an event ends.
+-- Python deletes it when sharing stops, a member leaves, an event ends, or the
+-- stored position expires.
 CREATE TABLE location_updates (
     event_id INT NOT NULL,
     user_id INT NOT NULL,
@@ -115,6 +174,19 @@ CREATE TABLE notifications (
         REFERENCES users(user_id) ON DELETE CASCADE,
     CONSTRAINT notifications_event_fk FOREIGN KEY (event_id)
         REFERENCES events(event_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- An in-app SOS event does not contact emergency services and stores no GPS.
+CREATE TABLE sos_alerts (
+    sos_alert_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    sender_id INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY sos_alerts_sender_cooldown_idx (event_id, sender_id, created_at),
+    CONSTRAINT sos_alerts_event_fk FOREIGN KEY (event_id)
+        REFERENCES events(event_id) ON DELETE CASCADE,
+    CONSTRAINT sos_alerts_sender_fk FOREIGN KEY (sender_id)
+        REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Planned group messaging support (Version 2 in the PRD).

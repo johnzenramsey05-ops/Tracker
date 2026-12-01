@@ -12,7 +12,7 @@
             <button class="back-button" onclick="history.back()">←Back</button>
             <h2>Create Event</h2>
         </header>
-        
+
         <form id="createEventForm">
             <p>Fill in the details below to create a new event.</p>
 
@@ -26,12 +26,12 @@
             <div class="time-row">
                 <div class="time-field">
                     <label for="startTime">Start Time:</label>
-                    <input type="time" id="startTime" onchange="displayEventTime()" required>
+                    <input type="time" id="startTime" value="19:30" required>
                 </div>
 
                 <div class="time-field">
                     <label for="endTime">End Time:</label>
-                    <input type="time" id="endTime" onchange="displayEventTime()" required>
+                    <input type="time" id="endTime" value="23:30" required>
                 </div>
             </div>
 

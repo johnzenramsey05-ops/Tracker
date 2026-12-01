@@ -14,17 +14,15 @@ function createApp(options = {}) {
         style: {},
         value: "",
         textContent: "",
-        classList: {
-            add(value) {
-                this.values.add(value);
-            },
-            remove(value) {
-                this.values.delete(value);
-            },
-            contains(value) {
-                return this.values.has(value);
-            },
-            values: new Set()
+        handlers: {},
+        addEventListener(name, callback) {
+            this.handlers[name] = callback;
+        },
+        querySelector() {
+            return { disabled: false };
+        },
+        reset() {
+            this.wasReset = true;
         },
         focus() {
             this.focused = true;
@@ -33,14 +31,33 @@ function createApp(options = {}) {
 
     for (const id of [
         "locationMessage",
+        "userName",
+        "firstName",
+        "lastName",
+        "email",
+        "confirmPassword",
+        "registrationMessage",
+        "usernameOrEmail",
+        "loginMessage",
+        "password",
         "resetEmail",
         "resetMessage",
-        "searchContainer",
-        "searchInput"
+        "searchButton",
+        "search-container",
+        "searchInput",
+        "createEventForm",
+        "eventName",
+        "eventDescription",
+        "eventDate",
+        "eventTime",
+        "eventDurationHours",
+        "eventRadius",
+        "eventVenueName",
+        "eventVenueAddress",
+        "eventVenueLatitude",
+        "eventVenueLongitude",
+        "venuePickerStatus"
     ]) {
-        elements.set(id, makeElement());
-    }
-    for (const id of options.elementIds || []) {
         elements.set(id, makeElement());
     }
 
@@ -54,20 +71,16 @@ function createApp(options = {}) {
         },
         hidden: false,
         getElementById(id) {
-            return elements.get(id) || null;
+            if (!elements.has(id)) {
+                elements.set(id, makeElement());
+            }
+            return elements.get(id);
         },
         querySelectorAll() {
             return [];
         },
-        querySelector(selector) {
-            return options.selectors && options.selectors[selector] || null;
-        },
-        createElement() {
-            return {
-                classList: {
-                    add() {}
-                }
-            };
+        querySelector() {
+            return makeElement();
         },
         addEventListener(name, callback) {
             listeners[name] = callback;
@@ -87,6 +100,9 @@ function createApp(options = {}) {
         },
         setItem(key, value) {
             storage.set(key, String(value));
+        },
+        removeItem(key) {
+            storage.delete(key);
         }
     };
 
@@ -94,55 +110,39 @@ function createApp(options = {}) {
         console: { log() {} },
         document,
         localStorage,
-        sessionStorage: createStorage(options.sessionStorage),
         navigator: options.navigator || {},
         window: {
             location: { href: "" },
             CyberTrakValidation: require("../validation.js"),
             matchMedia() {
                 return matchMedia;
-            }
+            },
+            setTimeout(callback) {
+                callback();
+            },
+            setInterval() {
+                return 1;
+            },
+            clearInterval() {},
+            clearTimeout() {}
         },
         alert() {},
+        fetch: options.fetch || (async () => ({ ok: false, json: async () => ({}) })),
         L: options.leaflet,
-        setInterval(callback, delay) {
-            timers.push({ callback, delay, active: true });
-            return timers.length;
-        },
-        clearInterval(id) {
-            if (timers[id - 1]) {
-                timers[id - 1].active = false;
-            }
-        },
         Date
     };
-    const timers = [];
     vm.createContext(sandbox);
     vm.runInContext(appScript, sandbox, { filename: "JavaScript.js" });
 
     return {
         app: sandbox,
+        run(code) {
+            return vm.runInContext(`(async () => { ${code} })()`, sandbox);
+        },
         elements,
         listeners,
         rootAttributes,
-        storage,
-        timers,
-        sessionStorage: sandbox.sessionStorage
-    };
-}
-
-function createStorage(initialValues = {}) {
-    const values = new Map(Object.entries(initialValues));
-    return {
-        getItem(key) {
-            return values.has(key) ? values.get(key) : null;
-        },
-        setItem(key, value) {
-            values.set(key, String(value));
-        },
-        removeItem(key) {
-            values.delete(key);
-        }
+        storage
     };
 }
 
@@ -152,11 +152,16 @@ function createLeafletMock() {
         setView: [],
         tileLayer: [],
         marker: [],
-        setLatLng: []
+        setLatLng: [],
+        events: {}
     };
     const map = {
         setView(coords, zoom) {
             calls.setView.push({ coords, zoom });
+            return this;
+        },
+        on(name, callback) {
+            calls.events[name] = callback;
             return this;
         }
     };
