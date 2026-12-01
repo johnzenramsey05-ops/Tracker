@@ -201,3 +201,85 @@ test("location failures report permission, unavailable, timeout, and unknown err
         assert.equal(message.textContent, expected);
     }
 });
+
+test("one SOS tap immediately sends an alert for the selected event", async () => {
+    const requests = [];
+    const { app, elements, run } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, status: 200, json: async () => ({ recipientCount: 2 }) };
+        }
+    });
+    await run("selectedEventId = 12");
+
+    await app.SOS();
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, "/api/events/12/sos");
+    assert.equal(requests[0].options.method, "POST");
+    assert.deepEqual(JSON.parse(requests[0].options.body), {});
+    assert.equal(elements.get("countdown").textContent, "Alert sent");
+    assert.equal(elements.get("sosMessage").textContent, "Alert sent to 2 event member(s).");
+});
+
+test("a non-host can leave the selected event with one action", async () => {
+    const requests = [];
+    const { app, run } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, status: 200, json: async () => ({ status: "left" }) };
+        }
+    });
+    app.refreshEvents = async () => {};
+    await run("selectedEventId = 7; selectedEvent = { eventId: 7, role: 'member' }");
+
+    await app.leaveSelectedEvent();
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, "/api/events/7/leave");
+    assert.equal(requests[0].options.method, "POST");
+    assert.equal(JSON.parse(requests[0].options.body).constructor, Object);
+    assert.equal(app.window.location.href, "");
+});
+
+test("active location sharing schedules an eight-second heartbeat and publishes a fresh fix", async () => {
+    const requests = [];
+    const geolocation = {
+        getCurrentPosition(success) {
+            success({ coords: { latitude: 34.2, longitude: -89.5, accuracy: 4 } });
+        },
+        watchPosition() { return 1; },
+        clearWatch() {}
+    };
+    const { app, intervals, run } = createApp({
+        navigator: { geolocation },
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, status: 200, json: async () => ({ status: "updated" }) };
+        }
+    });
+    await run("locationSharingEventIds.add(7)");
+
+    app.startLocationWatch();
+    assert.equal(intervals.length, 1);
+    assert.equal(intervals[0].delay, 8000);
+    await intervals[0].callback();
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, "/api/events/7/location");
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+        latitude: 34.2,
+        longitude: -89.5,
+        accuracyMeters: 4
+    });
+});
+
+test("notifications poll every three seconds independently of event refresh", () => {
+    const { app, intervals } = createApp();
+
+    app.startNotificationPolling();
+
+    assert.equal(intervals.length, 1);
+    assert.equal(intervals[0].delay, 3000);
+    assert.equal(typeof intervals[0].callback, "function");
+});

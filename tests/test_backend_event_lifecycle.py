@@ -6,21 +6,7 @@ import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
-try:
-    import mariadb  # noqa: F401
-except ImportError:
-    mariadb_stub = types.ModuleType("mariadb")
-    mariadb_stub.Error = type("MariaDBError", (Exception,), {})
-    mariadb_stub.IntegrityError = type("MariaDBIntegrityError", (mariadb_stub.Error,), {})
-    mariadb_stub.connect = lambda **_kwargs: None
-    sys.modules["mariadb"] = mariadb_stub
-
-try:
-    import sshtunnel  # noqa: F401
-except ImportError:
-    sshtunnel_stub = types.ModuleType("sshtunnel")
-    sshtunnel_stub.SSHTunnelForwarder = object
-    sys.modules["sshtunnel"] = sshtunnel_stub
+from postgres_stub import *  # noqa: F403
 
 from backend.app import create_app, digest_token  # noqa: E402
 
@@ -49,10 +35,10 @@ class LifecycleCursor:
                 self.one = (self.database.creator_id, self.database.event_status, self.database.event_name)
         elif sql.startswith("insert into locations"):
             self.database.created_location = params
-            self.lastrowid = 88
+            self.one = (88,)
         elif sql.startswith("insert into events"):
             self.database.created_event = params
-            self.lastrowid = 8
+            self.one = (8,)
         elif sql.startswith("insert into eventmembers"):
             self.database.created_members.append(params)
             role = "host" if "'host'" in sql else "member"
@@ -60,7 +46,7 @@ class LifecycleCursor:
         elif sql.startswith("select creator_id, status from events"):
             if params == (self.database.event_id,):
                 self.one = (self.database.creator_id, self.database.event_status)
-        elif sql.startswith("select user_id from users where username = ? or email = ?"):
+        elif sql.startswith("select user_id from users where username = %s or email = %s"):
             if params == ("invitee", "invitee"):
                 self.one = (2,)
         elif sql.startswith("select status from eventmembers"):
@@ -120,7 +106,7 @@ class LifecycleCursor:
         elif sql.startswith("update event_invitations set status = 'revoked'"):
             if self.database.invitation and self.database.invitation["status"] == "pending":
                 self.database.invitation["status"] = "revoked"
-        elif sql.startswith("select creator_id, status from events where event_id = ? for update"):
+        elif sql.startswith("select creator_id, status from events where event_id = %s for update"):
             self.one = (self.database.creator_id, self.database.event_status)
         elif sql.startswith("update eventmembers set status = 'left'"):
             self.database.members = {

@@ -94,6 +94,7 @@ function createApp(options = {}) {
     const storage = new Map(
         Object.entries(options.storage || {})
     );
+    const intervals = [];
     const localStorage = {
         getItem(key) {
             return storage.has(key) ? storage.get(key) : null;
@@ -120,8 +121,10 @@ function createApp(options = {}) {
             setTimeout(callback) {
                 callback();
             },
-            setInterval() {
-                return 1;
+            setInterval(callback, delay) {
+                const id = intervals.length + 1;
+                intervals.push({ id, callback, delay });
+                return id;
             },
             clearInterval() {},
             clearTimeout() {}
@@ -142,7 +145,8 @@ function createApp(options = {}) {
         elements,
         listeners,
         rootAttributes,
-        storage
+        storage,
+        intervals
     };
 }
 

@@ -134,6 +134,13 @@ async function demoApiRequest(path, options = {}) {
         delete data.locations[eventId];
         return save({ status: "cancelled", eventId });
     }
+    const leaveEventMatch = path.match(/^\/api\/events\/(\d+)\/leave$/);
+    if (leaveEventMatch && method === "POST") {
+        const eventId = Number(leaveEventMatch[1]);
+        data.events = data.events.filter(item => item.eventId !== eventId);
+        delete data.locations[eventId];
+        return save({ status: "left", eventId });
+    }
     if (path === "/api/event-invitations" && method === "GET") return { invitations: data.invitations };
     let match = path.match(/^\/api\/event-invitations\/(\d+)\/respond$/);
     if (match && method === "POST") {
@@ -222,16 +229,20 @@ async function initializeBackendUI() {
         initializeMap();
         await refreshEvents();
         await Promise.allSettled([loadInvitations(), loadFriends(), loadNotifications()]);
+        startNotificationPolling();
         window.setInterval(() => {
             refreshEvents(selectedEventId);
             loadInvitations();
             loadFriends();
-            loadNotifications();
         }, 10000);
     }
     if (document.getElementById("pushNotifications")) {
         await initializeProfilePreferences();
     }
+}
+
+function startNotificationPolling() {
+    return window.setInterval(loadNotifications, 3000);
 }
 
 function bindHomeForms() {
@@ -391,6 +402,26 @@ function bindHomeForms() {
             setBackendStatus(error.message);
         }
     });
+    document.getElementById("leaveEventButton")?.addEventListener("click", leaveSelectedEvent);
+}
+
+async function leaveSelectedEvent() {
+    if (!selectedEventId || selectedEvent?.role === "host") return;
+    const leavingEventId = selectedEventId;
+    const button = document.getElementById("leaveEventButton");
+    if (button) button.disabled = true;
+    try {
+        await apiRequest(`/api/events/${leavingEventId}/leave`, { method: "POST", body: {} });
+        stopLocalLocationTracking(leavingEventId);
+        selectedEventId = null;
+        selectedEvent = null;
+        await refreshEvents();
+        setBackendStatus("You left the party.");
+    } catch (error) {
+        setBackendStatus(error.message);
+    } finally {
+        if (button) button.disabled = false;
+    }
 }
 
 async function refreshEvents(selectEventId = null) {
@@ -452,6 +483,7 @@ function selectEvent(event) {
     document.getElementById("activeEventTitle").textContent = event.eventName;
     document.getElementById("inviteForm").hidden = event.role !== "host";
     document.getElementById("deleteEventButton").hidden = event.role !== "host";
+    document.getElementById("leaveEventButton").hidden = event.role === "host";
     // A saved server preference survives reloads, but the browser location
     // watch does not. Require a click before this tab resumes sharing.
     updateLocationSharingButtons(locationSharingEventIds.has(event.eventId));
@@ -979,59 +1011,39 @@ function toggleMenu() {
     menuOptions.style.display = menuOptions.style.display === "block" ? "none" : "block";
 }
 //sos button
-let sosTimer;
-let countdownTime = 5;
 function SOS() {
     const popup = document.getElementById("sosPopup");
     popup.style.display = "flex";
 
-    countdownTime = 5;
-    document.getElementById("countdown").textContent = countdownTime;
-    const sendButton = document.getElementById("sendSOSButton");
+    const status = document.getElementById("countdown");
     const sosMessage = document.getElementById("sosMessage");
-    if (sendButton) sendButton.disabled = true;
+    if (status) status.textContent = "Sending alert…";
     if (sosMessage) sosMessage.textContent = "";
-    clearInterval(sosTimer);
-
-    sosTimer = setInterval(function() {
-        countdownTime--;
-
-        document.getElementById("countdown").textContent = countdownTime;
-
-        if (countdownTime <= 0) {
-            clearInterval(sosTimer);
-
-            document.getElementById("countdown").textContent = "Need help?";
-            if (sendButton) sendButton.disabled = false;
-        }
-    }, 1000);
+    return sendEventSOS();
 }
 async function sendEventSOS() {
     const message = document.getElementById("sosMessage");
-    const button = document.getElementById("sendSOSButton");
+    const status = document.getElementById("countdown");
     if (!selectedEventId) {
         if (message) message.textContent = "Select an active event before sending an alert.";
+        if (status) status.textContent = "No active event";
         return;
     }
-    if (button) button.disabled = true;
     try {
         const result = await apiRequest(`/api/events/${selectedEventId}/sos`, { method: "POST", body: {} });
         if (message) message.textContent = `Alert sent to ${result.recipientCount} event member(s).`;
+        if (status) status.textContent = "Alert sent";
     } catch (error) {
         if (message) message.textContent = error.message;
-        if (button) button.disabled = false;
+        if (status) status.textContent = "Alert failed";
     }
 }
-//cancel sos
+// Close the result popup; an alert already sent cannot be recalled.
 function cancelSOS() {
-    clearInterval(sosTimer);
     document.getElementById("sosPopup").style.display = "none";
-    const sendButton = document.getElementById("sendSOSButton");
-    if (sendButton) sendButton.disabled = true;
 }
 //call 911
 function call911() {
-    clearInterval(sosTimer);
     window.location.href = "tel:911";
 }
 //send reset email

@@ -1,57 +1,61 @@
-"""Configuration tests for direct and teacher-style SSH connections."""
+"""Tests for Render DATABASE_URL and standard PostgreSQL env configuration."""
 
 import os
-import sys
-import types
 import unittest
 from unittest.mock import patch
 
-# These configuration helpers do not connect to a database. Keep the test
-# runnable with backend/test-requirements.txt, which omits production drivers.
-try:
-    import mariadb  # noqa: F401
-except ImportError:
-    mariadb_stub = types.ModuleType("mariadb")
-    mariadb_stub.Error = type("MariaDBError", (Exception,), {})
-    mariadb_stub.IntegrityError = type("MariaDBIntegrityError", (mariadb_stub.Error,), {})
-    mariadb_stub.connect = lambda **_kwargs: None
-    sys.modules["mariadb"] = mariadb_stub
+from postgres_stub import *  # noqa: F403
 
-try:
-    import sshtunnel  # noqa: F401
-except ImportError:
-    sshtunnel_stub = types.ModuleType("sshtunnel")
-    sshtunnel_stub.SSHTunnelForwarder = object
-    sys.modules["sshtunnel"] = sshtunnel_stub
-
-from backend.database.connection import _as_port, _configured_value, _ssh_tunnel_enabled
+from backend.database.connection import connect_db
 
 
 class DatabaseConnectionConfigTests(unittest.TestCase):
-    def test_legacy_ssh_host_enables_tunnel_when_flag_is_absent(self):
-        with patch.dict(os.environ, {"SSH_HOST": "turing.example.edu"}, clear=True):
-            self.assertTrue(_ssh_tunnel_enabled())
+    def test_database_url_is_used_when_present(self):
+        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://example"}, clear=True):
+            with patch("backend.database.connection.psycopg.connect") as connect:
+                connect_db()
 
-    def test_explicit_false_keeps_direct_connection_mode(self):
-        with patch.dict(
-            os.environ,
-            {"SSH_TUNNEL_ENABLED": "false", "SSH_HOST": "turing.example.edu"},
-            clear=True,
-        ):
-            self.assertFalse(_ssh_tunnel_enabled())
+        connect.assert_called_once_with("postgresql://example", connect_timeout=5)
 
-    def test_teacher_style_names_are_read_as_aliases(self):
-        with patch.dict(
-            os.environ,
-            {"SSH_HOST": "turing.example.edu", "SSH_USER": "student"},
-            clear=True,
-        ):
-            self.assertEqual(_configured_value("SSH_TUNNEL_HOST", "SSH_HOST"), "turing.example.edu")
-            self.assertEqual(_configured_value("SSH_TUNNEL_USER", "SSH_USER"), "student")
+    def test_individual_pg_variables_are_supported(self):
+        settings = {
+            "PGHOST": "db.example.test",
+            "PGPORT": "5433",
+            "PGDATABASE": "cybertrak",
+            "PGUSER": "app_user",
+            "PGPASSWORD": "test-only-password",
+            "PGSSLMODE": "require",
+        }
+        with patch.dict(os.environ, settings, clear=True):
+            with patch("backend.database.connection.psycopg.connect") as connect:
+                connect_db()
 
-    def test_teacher_style_ssh_port_is_accepted(self):
-        with patch.dict(os.environ, {"SSH_PORT": "2222"}, clear=True):
-            self.assertEqual(_as_port("SSH_TUNNEL_PORT", 22, alias="SSH_PORT"), 2222)
+        connect.assert_called_once_with(
+            host="db.example.test",
+            port=5433,
+            dbname="cybertrak",
+            user="app_user",
+            password="test-only-password",
+            connect_timeout=5,
+            sslmode="require",
+        )
+
+    def test_missing_settings_fail_before_attempting_a_connection(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "PGHOST.*PGDATABASE.*PGUSER.*PGPASSWORD"):
+                connect_db()
+
+    def test_invalid_port_is_rejected(self):
+        settings = {
+            "PGHOST": "db.example.test",
+            "PGPORT": "70000",
+            "PGDATABASE": "cybertrak",
+            "PGUSER": "app_user",
+            "PGPASSWORD": "test-only-password",
+        }
+        with patch.dict(os.environ, settings, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "PGPORT must be between"):
+                connect_db()
 
 
 if __name__ == "__main__":

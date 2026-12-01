@@ -6,20 +6,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-try:
-    import mariadb  # noqa: F401
-except ImportError:
-    mariadb_stub = sys.modules.get("mariadb") or types.ModuleType("mariadb")
-    mariadb_stub.Error = getattr(mariadb_stub, "Error", type("MariaDBError", (Exception,), {}))
-    mariadb_stub.IntegrityError = getattr(mariadb_stub, "IntegrityError", type("MariaDBIntegrityError", (mariadb_stub.Error,), {}))
-    mariadb_stub.connect = getattr(mariadb_stub, "connect", lambda **_kwargs: None)
-    sys.modules["mariadb"] = mariadb_stub
-try:
-    import sshtunnel  # noqa: F401
-except ImportError:
-    sshtunnel_stub = sys.modules.get("sshtunnel") or types.ModuleType("sshtunnel")
-    sshtunnel_stub.SSHTunnelForwarder = getattr(sshtunnel_stub, "SSHTunnelForwarder", object)
-    sys.modules["sshtunnel"] = sshtunnel_stub
+from postgres_stub import *  # noqa: F403
 
 from backend.app import create_app, digest_token  # noqa: E402
 
@@ -44,19 +31,19 @@ class FeatureCursor:
         elif sql.startswith("select friendship_id, user_id, status from friends"):
             self.one = None
         elif sql.startswith("insert into friends"):
-            self.lastrowid = 50
+            self.one = (50,)
             self.db.friendships.append((50, params[0], params[1], "pending"))
         elif sql.startswith("select friendship_id from friends where friendship_id"):
             self.one = (params[0],) if self.db.incoming_request and params[0] == 8 and params[1] == 1 else None
         elif sql.startswith("update friends set status = 'accepted'"):
             self.db.incoming_accepted = True
         elif sql.startswith("insert into messages"):
-            self.lastrowid = len(self.db.messages) + 1
-            self.db.messages.append((self.lastrowid, "alice", params[2], datetime.now(timezone.utc).replace(tzinfo=None)))
+            self.one = (len(self.db.messages) + 1,)
+            self.db.messages.append((self.one[0], "alice", params[2], datetime.now(timezone.utc).replace(tzinfo=None)))
         elif sql.startswith("select m.message_id, u.username, m.message_text"):
             self.rows = list(reversed(self.db.messages[-params[-1]:]))
         elif sql.startswith("insert into polls"):
-            self.lastrowid = 20
+            self.one = (20,)
             self.db.polls[20] = {"event_id": params[0], "question": params[2], "closes_at": params[3], "options": []}
         elif sql.startswith("insert into poll_options"):
             self.db.polls[params[0]]["options"].append((len(self.db.polls[params[0]]["options"]) + 1, params[1]))
@@ -198,6 +185,15 @@ class MajorFeatureAPITests(unittest.TestCase):
         self.assertEqual(response.get_json()["recipientCount"], 2)
         response = self.client.post("/api/events/7/sos", json={}, headers=self.csrf_headers)
         self.assertEqual(response.status_code, 429)
+
+    def test_sos_rejects_optional_payload_so_it_cannot_collect_location(self):
+        response = self.client.post(
+            "/api/events/7/sos",
+            json={"latitude": 34.2, "longitude": -89.5},
+            headers=self.csrf_headers,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(self.db.sos_sent)
 
 
 if __name__ == "__main__":

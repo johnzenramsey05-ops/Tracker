@@ -6,21 +6,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-try:
-    import mariadb  # noqa: F401
-except ImportError:
-    mariadb_stub = types.ModuleType("mariadb")
-    mariadb_stub.Error = type("MariaDBError", (Exception,), {})
-    mariadb_stub.IntegrityError = type("MariaDBIntegrityError", (mariadb_stub.Error,), {})
-    mariadb_stub.connect = lambda **_kwargs: None
-    sys.modules["mariadb"] = mariadb_stub
-
-try:
-    import sshtunnel  # noqa: F401
-except ImportError:
-    sshtunnel_stub = types.ModuleType("sshtunnel")
-    sshtunnel_stub.SSHTunnelForwarder = object
-    sys.modules["sshtunnel"] = sshtunnel_stub
+from postgres_stub import *  # noqa: F403
 
 from argon2 import PasswordHasher  # noqa: E402
 
@@ -150,6 +136,15 @@ class LoginRateLimitTests(unittest.TestCase):
 
         response = self.login("ALICE", "CorrectHorse9!")
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["expiresIn"], 12 * 60 * 60)
+        cookies = response.headers.getlist("Set-Cookie")
+        session_cookie = next(cookie for cookie in cookies if cookie.startswith("cybertrak_session="))
+        csrf_cookie = next(cookie for cookie in cookies if cookie.startswith("cybertrak_csrf="))
+        self.assertIn("HttpOnly", session_cookie)
+        self.assertIn("SameSite=Strict", session_cookie)
+        self.assertIn("Path=/api", session_cookie)
+        self.assertNotIn("HttpOnly", csrf_cookie)
+        self.assertIn("SameSite=Strict", csrf_cookie)
         identity_key = login_rate_limit_key("identity", "alice")
         ip_key = login_rate_limit_key("ip", "127.0.0.1")
         self.assertNotIn(identity_key, self.database.attempts)
