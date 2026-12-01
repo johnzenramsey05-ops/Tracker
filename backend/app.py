@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import math
@@ -23,6 +24,7 @@ MAX_REQUEST_BYTES = 16 * 1024
 LOCATION_INACTIVE_AFTER_SECONDS = 10
 LOCATION_RETENTION_SECONDS = 60
 LOGIN_FAILURE_LIMIT = 5
+LOGIN_IP_FAILURE_LIMIT = 50
 LOGIN_RATE_WINDOW_MINUTES = 15
 LOGIN_LOCKOUT_MINUTES = 15
 SESSION_COOKIE = "cybertrak_session"
@@ -91,6 +93,20 @@ def login_rate_limit_key(scope, value):
         secret = os.getenv("PGPASSWORD") or os.getenv("DATABASE_URL") or "local-development"
     message = f"{scope}:{value}".encode("utf-8")
     return hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def get_client_ip():
+    """Return Render's forwarded visitor IP, falling back to the peer IP."""
+    candidate = request.headers.get("CF-Connecting-IP", "").strip()
+    if not candidate:
+        # Render recommends X-Forwarded-For to identify the original visitor.
+        candidate = request.headers.get("X-Forwarded-For", "").split(",", 1)[0].strip()
+    if not candidate:
+        candidate = request.remote_addr or "unknown"
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return request.remote_addr or "unknown"
 
 
 def distance_meters(latitude_a, longitude_a, latitude_b, longitude_b):
@@ -403,8 +419,9 @@ def create_app():
             normalized_identity = identity.strip().casefold()
             rate_keys = (
                 login_rate_limit_key("identity", normalized_identity),
-                login_rate_limit_key("ip", request.remote_addr or "unknown"),
+                login_rate_limit_key("ip", get_client_ip()),
             )
+            rate_limits = (LOGIN_FAILURE_LIMIT, LOGIN_IP_FAILURE_LIMIT)
             cursor.execute(
                 "DELETE FROM login_attempt_limits WHERE updated_at < "
                 "(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '1 day'"
@@ -433,7 +450,7 @@ def create_app():
             except (VerifyMismatchError, VerificationError, InvalidHashError):
                 valid_password = False
             if not valid_password:
-                for bucket_key in rate_keys:
+                for bucket_key, attempt_limit in zip(rate_keys, rate_limits):
                     cursor.execute(
                         "INSERT INTO login_attempt_limits "
                         "(bucket_key, failed_attempts, window_started_at, locked_until) "
@@ -441,7 +458,8 @@ def create_app():
                         "ON CONFLICT (bucket_key) DO UPDATE SET "
                         "locked_until = CASE "
                         f"WHEN login_attempt_limits.window_started_at <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '{LOGIN_RATE_WINDOW_MINUTES} minutes' THEN NULL "
-                        f"WHEN login_attempt_limits.failed_attempts + 1 >= {LOGIN_FAILURE_LIMIT} THEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '{LOGIN_LOCKOUT_MINUTES} minutes' "
+                        "WHEN login_attempt_limits.failed_attempts + 1 >= %s "
+                        f"THEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '{LOGIN_LOCKOUT_MINUTES} minutes' "
                         "ELSE login_attempt_limits.locked_until END, "
                         "failed_attempts = CASE "
                         f"WHEN login_attempt_limits.window_started_at <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '{LOGIN_RATE_WINDOW_MINUTES} minutes' THEN 1 "
@@ -450,7 +468,7 @@ def create_app():
                         f"WHEN login_attempt_limits.window_started_at <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '{LOGIN_RATE_WINDOW_MINUTES} minutes' "
                         "THEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') ELSE login_attempt_limits.window_started_at END, "
                         "updated_at = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')",
-                        (bucket_key,),
+                        (bucket_key, attempt_limit),
                     )
                 cursor.execute(
                     "SELECT locked_until FROM login_attempt_limits "

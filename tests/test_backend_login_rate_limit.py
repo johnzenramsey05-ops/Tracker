@@ -38,6 +38,7 @@ class LoginLimitCursor:
                 self.one = self.database.user
         elif sql.startswith("insert into login_attempt_limits"):
             key = params[0]
+            attempt_limit = params[1]
             now = datetime.now(timezone.utc).replace(tzinfo=None)
             bucket = self.database.attempts.get(key)
             if bucket is None or bucket["window_started_at"] <= now - timedelta(minutes=15):
@@ -48,7 +49,7 @@ class LoginLimitCursor:
                 }
             else:
                 bucket["failed_attempts"] += 1
-                if bucket["failed_attempts"] >= 5:
+                if bucket["failed_attempts"] >= attempt_limit:
                     bucket["locked_until"] = now + timedelta(minutes=15)
         elif sql.startswith("delete from login_attempt_limits"):
             for key in params:
@@ -106,10 +107,11 @@ class LoginRateLimitTests(unittest.TestCase):
         self.database_patch.start()
         self.addCleanup(self.database_patch.stop)
 
-    def login(self, identity="alice", password="bad-password"):
+    def login(self, identity="alice", password="bad-password", headers=None):
         return self.app.post(
             "/api/auth/login",
             json={"usernameOrEmail": identity, "password": password},
+            headers=headers,
         )
 
     def test_fifth_failed_login_locks_identity_and_returns_retry_after(self):
@@ -122,13 +124,24 @@ class LoginRateLimitTests(unittest.TestCase):
         self.assertEqual(self.login().status_code, 429)
 
     def test_ip_limit_applies_across_different_unknown_identities(self):
-        for index in range(4):
+        for index in range(49):
             self.assertEqual(self.login(f"unknown{index}").status_code, 401)
-        self.assertEqual(self.login("unknown4").status_code, 429)
+        self.assertEqual(self.login("unknown49").status_code, 429)
 
         blocked_valid_user = self.login("alice", "CorrectHorse9!")
         self.assertEqual(blocked_valid_user.status_code, 429)
         self.assertEqual(self.database.sessions_created, 0)
+
+    def test_render_forwarded_client_ip_is_used_for_ip_bucket(self):
+        response = self.login(
+            "unknown",
+            headers={"CF-Connecting-IP": "203.0.113.42", "X-Forwarded-For": "198.51.100.7"},
+        )
+        self.assertEqual(response.status_code, 401)
+        client_ip_key = login_rate_limit_key("ip", "203.0.113.42")
+        forwarded_ip_key = login_rate_limit_key("ip", "198.51.100.7")
+        self.assertIn(client_ip_key, self.database.attempts)
+        self.assertNotIn(forwarded_ip_key, self.database.attempts)
 
     def test_successful_login_clears_identity_and_ip_counters(self):
         self.assertEqual(self.login().status_code, 401)
