@@ -1,4 +1,4 @@
-/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing, enterDemoMode */
+/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing, enterDemoMode */
 let sessionCsrfToken = "";
 const DEMO_ACTIVE_KEY = "cybertrak-demo-active";
 const DEMO_DATA_KEY = "cybertrak-demo-data-v1";
@@ -260,6 +260,23 @@ function startNotificationPolling() {
     return window.setInterval(loadNotifications, 3000);
 }
 
+function showAppTab(tabName) {
+    const tabs = {
+        home: "homeView",
+        events: "eventsView",
+        friends: "friendsView",
+        notifications: "notificationsView"
+    };
+    if (!Object.hasOwn(tabs, tabName)) return;
+    Object.entries(tabs).forEach(([name, elementId]) => {
+        const tab = document.getElementById(elementId);
+        if (tab) tab.hidden = name !== tabName;
+    });
+    const menuOptions = document.getElementById("menuOptions");
+    if (menuOptions) menuOptions.style.display = "none";
+    if (typeof window.scrollTo === "function") window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 function bindHomeForms() {
     const addressInput = document.getElementById("eventVenueAddress");
     addressInput?.addEventListener("input", () => {
@@ -445,6 +462,7 @@ function bindHomeForms() {
         }
         venuePickerActive = true;
         if (status) status.textContent = "Click the venue on the map to set its coordinates.";
+        showAppTab("home");
     });
     document.getElementById("startLocationSharing")?.addEventListener("click", () => {
         if (selectedEventId) shareEventLocation(selectedEventId);

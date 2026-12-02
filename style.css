@@ -522,6 +522,25 @@ button {
 .backend-panel [hidden] {
     display: none;
 }
+.app-view[hidden] {
+    display: none;
+}
+.map-picker-status:empty {
+    display: none;
+}
+.map-picker-status {
+    margin: 10px 0 0;
+    color: var(--secondary-text-color);
+    font-size: 0.95rem;
+}
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
 
 .backend-panel form,
 .backend-panel section,

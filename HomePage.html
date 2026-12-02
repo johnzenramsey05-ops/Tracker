@@ -42,7 +42,7 @@
             </div>
 
             <button class="header-icon-button" type="button"
-                    onclick="document.getElementById('notificationsPanel').scrollIntoView({behavior:'smooth'})"
+                    onclick="showAppTab('notifications')"
                     aria-label="View notifications">✉</button>
 
             <div class="menu-container">
@@ -53,22 +53,20 @@
                 </button>
 
                 <div id="menuOptions" class="menu-options">
-                    <button type="button" onclick="document.getElementById('createEventForm').scrollIntoView({behavior:'smooth'})">Create Event</button>
-                    <button type="button" onclick="document.getElementById('invitationsPanel').scrollIntoView({behavior:'smooth'})">Join Event</button>
-                    <button type="button" onclick="document.getElementById('friendsPanel').scrollIntoView({behavior:'smooth'})">Add Friends</button>
+                    <button type="button" onclick="showAppTab('events')">Events &amp; invitations</button>
+                    <button type="button" onclick="showAppTab('friends')">Friends</button>
+                    <button type="button" onclick="showAppTab('notifications')">Notifications</button>
                 </div>
             </div>
             </div>
 
         </div>
 
-        <section class="backend-panel" aria-label="Event tools">
-            <p id="demoNotice" role="status" hidden>Offline demo: changes are saved only in this browser and are not sent to MariaDB.</p>
-            <p id="backendStatus" role="status" aria-live="polite"></p>
+        <section id="homeView" class="backend-panel app-view" aria-label="Home">
             <div class="events-heading">
                 <h2>My Events</h2>
                 <button class="add-event-button" type="button"
-                        onclick="document.getElementById('createEventDetails').open = true; document.getElementById('createEventDetails').scrollIntoView({behavior:'smooth'})"
+                        onclick="showAppTab('events'); document.getElementById('createEventDetails').open = true"
                         aria-label="Create an event">+</button>
             </div>
             <div id="eventsList" aria-live="polite"></div>
@@ -76,8 +74,14 @@
             <main class="map-page">
                 <div id="map" role="region" aria-label="Map showing current locations for the selected event"></div>
             </main>
-            <p id="eventBoundaryLabel" role="status" aria-live="polite">Select an event to view its venue walking boundary.</p>
+            <p id="venuePickerStatus" class="map-picker-status" role="status" aria-live="polite"></p>
+            <p id="eventBoundaryLabel" class="visually-hidden" role="status" aria-live="polite">Select an event to view its venue walking boundary.</p>
+        </section>
 
+        <section id="eventsView" class="backend-panel app-view" aria-label="Events and invitations" hidden>
+            <h2>Events &amp; Invitations</h2>
+            <p id="demoNotice" role="status" hidden>Offline demo: changes are saved only in this browser and are not sent to MariaDB.</p>
+            <p id="backendStatus" role="status" aria-live="polite"></p>
             <button id="refreshBackendData" type="button">Refresh events</button>
             <details id="createEventDetails">
                 <summary>Create an event</summary>
@@ -95,7 +99,6 @@
                         <label>Latitude <input id="eventVenueLatitude" type="number" min="-90" max="90" step="any"></label>
                         <label>Longitude <input id="eventVenueLongitude" type="number" min="-180" max="180" step="any"></label>
                         <button id="chooseVenueOnMap" type="button">Choose coordinates on map</button>
-                        <p id="venuePickerStatus" role="status" aria-live="polite">Enter coordinates or choose a point on the map.</p>
                         <small>Address lookup powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a>.</small>
                     </fieldset>
                     <button type="submit">Create event</button>
@@ -139,6 +142,9 @@
                 <ul id="eventInvitations"></ul>
             </section>
 
+        </section>
+
+        <section id="friendsView" class="backend-panel app-view" aria-label="Friends" hidden>
             <section id="friendsPanel">
                 <h2>Friends</h2>
                 <form id="friendForm">
@@ -150,6 +156,9 @@
                 <ul id="friendsList"></ul>
             </section>
 
+        </section>
+
+        <section id="notificationsView" class="backend-panel app-view" aria-label="Notifications" hidden>
             <section id="notificationsPanel">
                 <h2>Notifications</h2>
                 <ul id="notificationsList"></ul>
