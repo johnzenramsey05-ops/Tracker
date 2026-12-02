@@ -1,6 +1,7 @@
 """Server-side validation for account registration."""
 
 import re
+from datetime import date, datetime, timezone
 
 
 EMAIL_LOCAL = re.compile(
@@ -10,7 +11,48 @@ DOMAIN_LABEL = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 TOP_LEVEL_DOMAIN = re.compile(r"^(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9-]{2,59})$", re.IGNORECASE)
 USERNAME = re.compile(r"^[A-Za-z0-9_.-]{3,50}$")
 
-REGISTRATION_FIELDS = {"firstName", "lastName", "email", "username", "password"}
+REGISTRATION_FIELDS = {"firstName", "lastName", "birthDate", "email", "username", "password"}
+
+
+def is_at_least_13(birth_date, today=None):
+    """Check a date-only birth date without relying on the server's local timezone."""
+    if not isinstance(birth_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", birth_date):
+        return False
+    try:
+        born = date.fromisoformat(birth_date)
+    except ValueError:
+        return False
+
+    current_date = today or datetime.now(timezone.utc).date()
+    if born > current_date:
+        return False
+    age = current_date.year - born.year - ((current_date.month, current_date.day) < (born.month, born.day))
+    return age >= 13
+
+
+def validate_password(password, first_name="", last_name=""):
+    """Return password policy errors, including names the password must avoid."""
+    if not isinstance(password, str):
+        return ["Password must be text."]
+
+    errors = []
+    if not 12 <= len(password) <= 128:
+        errors.append("Password must be 12 to 128 characters long.")
+    if any(character.isspace() for character in password):
+        errors.append("Password must not contain whitespace.")
+    if not re.search(r"[A-Z]", password):
+        errors.append("Password must include a capital letter.")
+    if not re.search(r"[0-9]", password):
+        errors.append("Password must include a number.")
+    if not any(not character.isalnum() and not character.isspace() for character in password):
+        errors.append("Password must include a symbol.")
+
+    normalized_password = password.casefold()
+    for name in (first_name, last_name):
+        if isinstance(name, str) and name.strip() and name.strip().casefold() in normalized_password:
+            errors.append("Password must not contain your first or last name.")
+            break
+    return errors
 
 
 def is_valid_email(email):
@@ -38,7 +80,7 @@ def is_valid_email(email):
 def validate_registration(data):
     """Return (errors, values); values are safe normalized DB fields."""
     if not isinstance(data, dict) or set(data) != REGISTRATION_FIELDS:
-        return (["Provide exactly firstName, lastName, email, username, and password."], None)
+        return (["Provide exactly firstName, lastName, birthDate, email, username, and password."], None)
 
     errors = []
     values = {}
@@ -58,6 +100,9 @@ def validate_registration(data):
         else:
             values[db_name] = value
 
+    if not is_at_least_13(data["birthDate"]):
+        errors.append("You must be at least 13 years old to create an account.")
+
     email = data["email"]
     if not is_valid_email(email):
         errors.append("Enter a valid email address.")
@@ -71,26 +116,8 @@ def validate_registration(data):
         values["username"] = username.strip().lower()
 
     password = data["password"]
-    if not isinstance(password, str):
-        errors.append("Password must be text.")
-    else:
-        if not 12 <= len(password) <= 128:
-            errors.append("Password must be 12 to 128 characters long.")
-        if any(character.isspace() for character in password):
-            errors.append("Password must not contain whitespace.")
-        if not re.search(r"[A-Z]", password):
-            errors.append("Password must include a capital letter.")
-        if not re.search(r"[0-9]", password):
-            errors.append("Password must include a number.")
-        if not any(not character.isalnum() and not character.isspace() for character in password):
-            errors.append("Password must include a symbol.")
-
-        name_values = [data["firstName"], data["lastName"]]
-        normalized_password = password.casefold()
-        for name in name_values:
-            if isinstance(name, str) and name.strip() and name.strip().casefold() in normalized_password:
-                errors.append("Password must not contain your first or last name.")
-                break
+    errors.extend(validate_password(password, data["firstName"], data["lastName"]))
+    if isinstance(password, str):
         values["password"] = password
 
     return errors, values if not errors else None

@@ -168,6 +168,12 @@ button {
     justify-content: center;
     align-items: center;
 }
+
+#eventBoundaryLabel {
+    margin: 0 0 12px;
+    color: var(--muted-text, #aab7c4);
+    font-size: 0.95rem;
+}
 .leaflet-div-icon.map-member-marker-icon {
     background: transparent;
     border: 0;

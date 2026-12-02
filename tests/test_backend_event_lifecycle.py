@@ -97,7 +97,8 @@ class LifecycleCursor:
                 self.rows = [(
                     self.database.event_id, self.database.creator_id, None, self.database.event_name,
                     "Two-account test party", date(2026, 12, 3), timedelta(hours=18), None,
-                    100, "active", datetime(2026, 11, 25, 17, 0), membership[0], membership[2],
+                    350, "active", datetime(2026, 11, 25, 17, 0), membership[0], membership[2],
+                    34.3668, -89.5192,
                 )]
         elif sql.startswith("select em.role, em.location_sharing_enabled, e.status"):
             membership = self.database.members.get(params[1])
@@ -221,6 +222,15 @@ class EventLifecycleTests(unittest.TestCase):
         outsider = self.client_for(3)
         self.assertEqual(outsider.get("/api/events").get_json()["events"], [])
         self.assertEqual(outsider.get("/api/events/7/locations").status_code, 404)
+
+    def test_event_list_returns_venue_coordinates_with_saved_radius(self):
+        response = self.client_for(1).get("/api/events")
+
+        self.assertEqual(response.status_code, 200)
+        event = response.get_json()["events"][0]
+        self.assertEqual(event["radiusMeters"], 350)
+        self.assertEqual(event["venueLatitude"], 34.3668)
+        self.assertEqual(event["venueLongitude"], -89.5192)
 
     def test_only_host_can_delete_party_and_deletion_cleans_up_for_members(self):
         self.database.members[2] = ("member", "active", True)

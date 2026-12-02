@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import html
 import ipaddress
 import json
 import logging
@@ -11,6 +12,9 @@ import secrets
 from datetime import datetime, time, timedelta, timezone
 from functools import wraps
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
 
 import psycopg
 from argon2 import PasswordHasher
@@ -18,11 +22,12 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from flask import Flask, abort, g, jsonify, make_response, request, send_from_directory
 
 from backend.database.connection import connect_db
-from backend.validation import validate_registration
+from backend.validation import is_valid_email, validate_password, validate_registration
 
 MAX_REQUEST_BYTES = 16 * 1024
 LOCATION_INACTIVE_AFTER_SECONDS = 10
 LOCATION_RETENTION_SECONDS = 60
+PASSWORD_RESET_TOKEN_MINUTES = 30
 LOGIN_FAILURE_LIMIT = 5
 LOGIN_IP_FAILURE_LIMIT = 50
 LOGIN_RATE_WINDOW_MINUTES = 15
@@ -46,6 +51,7 @@ FRONTEND_FILES = frozenset({
     "ManagePersonalData.html",
     "PrivacyPolicy.html",
     "Profile.html",
+    "ResetPassword.html",
     "TermsConditions.html",
     "style.css",
     "style1.css",
@@ -107,6 +113,47 @@ def get_client_ip():
         return str(ipaddress.ip_address(candidate))
     except ValueError:
         return request.remote_addr or "unknown"
+
+
+def send_password_reset_email(recipient, reset_url):
+    """Send a reset link through the Resend email API without logging secrets."""
+    api_key = os.getenv("EMAIL_PROVIDER_API_KEY", "").strip()
+    from_address = os.getenv("EMAIL_FROM_ADDRESS", "").strip()
+    if not api_key or api_key.startswith("replace_with_") or not from_address:
+        raise RuntimeError("Password reset email is not configured")
+
+    safe_url = html.escape(reset_url, quote=True)
+    payload = {
+        "from": from_address,
+        "to": [recipient],
+        "subject": "Reset your CyberTrak password",
+        "text": (
+            "We received a request to reset your CyberTrak password. "
+            f"Use this one-time link within {PASSWORD_RESET_TOKEN_MINUTES} minutes: {reset_url}\n\n"
+            "If you did not request this, you can ignore this email."
+        ),
+        "html": (
+            "<p>We received a request to reset your CyberTrak password.</p>"
+            f'<p><a href="{safe_url}">Reset your password</a>. '
+            f"This one-time link expires in {PASSWORD_RESET_TOKEN_MINUTES} minutes.</p>"
+            "<p>If you did not request this, you can ignore this email.</p>"
+        ),
+    }
+    req = Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(req, timeout=10) as response:
+            if response.status not in (200, 201):
+                raise RuntimeError("Email provider rejected the reset email")
+    except (HTTPError, URLError, TimeoutError) as error:
+        raise RuntimeError("Email provider could not send the reset email") from error
 
 
 def distance_meters(latitude_a, longitude_a, latitude_b, longitude_b):
@@ -521,6 +568,136 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    @app.post("/api/auth/password-reset")
+    def request_password_reset():
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        if set(data) != {"email"} or not is_valid_email(data.get("email")):
+            return jsonify({"error": "Enter a valid email address."}), 400
+
+        api_key = os.getenv("EMAIL_PROVIDER_API_KEY", "").strip()
+        from_address = os.getenv("EMAIL_FROM_ADDRESS", "").strip()
+        public_app_url = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/")
+        parsed_app_url = urlsplit(public_app_url)
+        if (
+            not api_key or api_key.startswith("replace_with_") or not from_address
+            or parsed_app_url.scheme not in {"https", "http"} or not parsed_app_url.netloc
+            or (parsed_app_url.scheme != "https" and parsed_app_url.hostname not in {"localhost", "127.0.0.1"})
+        ):
+            return jsonify({"error": "Password reset email is not configured yet."}), 503
+
+        generic_message = "If an account exists for that email, a reset link will be sent."
+        connection = None
+        cursor = None
+        token_hash = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            cursor.execute("SELECT user_id FROM users WHERE email = %s", (data["email"].lower(),))
+            user = cursor.fetchone()
+            if user is None:
+                return jsonify({"message": generic_message}), 202
+
+            cursor.execute("DELETE FROM password_reset_tokens WHERE expires_at <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')")
+            cursor.execute(
+                "SELECT 1 FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL "
+                "AND created_at > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '1 minute' LIMIT 1",
+                (user[0],),
+            )
+            if cursor.fetchone() is not None:
+                connection.commit()
+                return jsonify({"message": generic_message}), 202
+
+            reset_token = secrets.token_urlsafe(32)
+            token_hash = digest_token(reset_token)
+            cursor.execute(
+                "DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL",
+                (user[0],),
+            )
+            cursor.execute(
+                "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) "
+                "VALUES (%s, %s, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '30 minutes')",
+                (user[0], token_hash),
+            )
+            connection.commit()
+
+            reset_url = f"{public_app_url}/ResetPassword.html?{urlencode({'token': reset_token})}"
+            try:
+                send_password_reset_email(data["email"].lower(), reset_url)
+            except (RuntimeError, HTTPError, URLError, TimeoutError):
+                cursor.execute("DELETE FROM password_reset_tokens WHERE token_hash = %s", (token_hash,))
+                connection.commit()
+                app.logger.exception("Password reset email delivery failed")
+            return jsonify({"message": generic_message}), 202
+        except (psycopg.Error, RuntimeError, ValueError):
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Password reset request failed")
+            return jsonify({"error": "Password reset is temporarily unavailable."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
+    @app.post("/api/auth/password-reset/confirm")
+    def confirm_password_reset():
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        if set(data) != {"token", "password"}:
+            return jsonify({"error": "Provide the reset token and a new password."}), 400
+        token = data.get("token")
+        password = data.get("password")
+        if not isinstance(token, str) or not token or len(token) > 200:
+            return jsonify({"error": "This password reset link is invalid or expired."}), 400
+
+        connection = None
+        cursor = None
+        try:
+            connection = connect_db()
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT prt.reset_token_id, u.user_id, u.fname, u.lname "
+                "FROM password_reset_tokens prt JOIN users u ON u.user_id = prt.user_id "
+                "WHERE prt.token_hash = %s AND prt.used_at IS NULL "
+                "AND prt.expires_at > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') FOR UPDATE OF prt",
+                (digest_token(token),),
+            )
+            reset_row = cursor.fetchone()
+            if reset_row is None:
+                return jsonify({"error": "This password reset link is invalid or expired."}), 400
+
+            errors = validate_password(password, reset_row[2], reset_row[3])
+            if errors:
+                return jsonify({"errors": errors}), 400
+
+            new_password_hash = password_hasher.hash(password)
+            cursor.execute("UPDATE users SET password_hash = %s WHERE user_id = %s", (new_password_hash, reset_row[1]))
+            cursor.execute(
+                "UPDATE password_reset_tokens SET used_at = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') "
+                "WHERE reset_token_id = %s",
+                (reset_row[0],),
+            )
+            cursor.execute("DELETE FROM user_sessions WHERE user_id = %s", (reset_row[1],))
+            cursor.execute(
+                "DELETE FROM password_reset_tokens WHERE user_id = %s AND reset_token_id <> %s",
+                (reset_row[1], reset_row[0]),
+            )
+            connection.commit()
+            return jsonify({"message": "Password updated. You can now sign in."}), 200
+        except (psycopg.Error, RuntimeError, ValueError):
+            if connection is not None:
+                connection.rollback()
+            app.logger.exception("Password reset confirmation failed")
+            return jsonify({"error": "Password reset is temporarily unavailable."}), 503
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None:
+                connection.close()
+
     @app.get("/api/auth/me")
     @authenticated
     def current_user():
@@ -597,6 +774,8 @@ def create_app():
             "createdAt": serialize_event_time(row[10], separator=" "),
             "role": row[11] if len(row) > 11 else None,
             "locationSharingEnabled": bool(row[12]) if len(row) > 12 else False,
+            "venueLatitude": row[13] if len(row) > 13 else None,
+            "venueLongitude": row[14] if len(row) > 14 else None,
         }
 
     @app.post("/api/events")
@@ -759,8 +938,10 @@ def create_app():
             cursor = connection.cursor()
             cursor.execute(
                 "SELECT e.event_id, e.creator_id, e.location_id, e.event_name, e.description, "
-                "e.event_date, e.event_time, e.ends_at, e.radius_meters, e.status, e.created_at, em.role, em.location_sharing_enabled "
+                "e.event_date, e.event_time, e.ends_at, e.radius_meters, e.status, e.created_at, "
+                "em.role, em.location_sharing_enabled, l.latitude, l.longitude "
                 "FROM events e JOIN eventmembers em ON em.event_id = e.event_id "
+                "LEFT JOIN locations l ON l.location_id = e.location_id "
                 "WHERE em.user_id = %s AND em.status = 'active' AND e.status = 'active' "
                 "ORDER BY e.event_date, e.event_time",
                 (g.current_user["userId"],),
@@ -785,8 +966,10 @@ def create_app():
             cursor = connection.cursor()
             cursor.execute(
                 "SELECT e.event_id, e.creator_id, e.location_id, e.event_name, e.description, "
-                "e.event_date, e.event_time, e.ends_at, e.radius_meters, e.status, e.created_at, em.role, em.location_sharing_enabled "
+                "e.event_date, e.event_time, e.ends_at, e.radius_meters, e.status, e.created_at, "
+                "em.role, em.location_sharing_enabled, l.latitude, l.longitude "
                 "FROM events e JOIN eventmembers em ON em.event_id = e.event_id "
+                "LEFT JOIN locations l ON l.location_id = e.location_id "
                 "WHERE e.event_id = %s AND em.user_id = %s AND em.status = 'active'",
                 (event_id, g.current_user["userId"]),
             )
