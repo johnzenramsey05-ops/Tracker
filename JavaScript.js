@@ -388,6 +388,11 @@ function displayHomeEvents() {
     eventCard.appendChild(eventLocation);
     eventCard.appendChild(invitedCount);
 
+    const endEventButton = document.createElement("button");
+    endEventButton.textContent = "End Event";
+    endEventButton.className = "end-event-button";
+    endEventButton.onclick = () => endEvent(eventDraft.eventName);
+    eventCard.appendChild(endEventButton);
     eventsList.appendChild(eventCard);
 }
 //format event time
