@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8" />
-    <title>My App</title>
+    <title>Cybertrak</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="style1.css" />
     <!--Leaflet css-->
@@ -16,6 +16,8 @@
     <div class="app">
 
         <div class="top-bar">
+            <a class="brand-title" href="HomePage.html" aria-label="Cybertrak home">Cybertrak</a>
+            <div class="header-actions">
             <div class="search-wrapper">
                 <button id="searchButton"
                         class="search-button"
@@ -39,6 +41,10 @@
                 </div>
             </div>
 
+            <button class="header-icon-button" type="button"
+                    onclick="document.getElementById('notificationsPanel').scrollIntoView({behavior:'smooth'})"
+                    aria-label="View notifications">✉</button>
+
             <div class="menu-container">
                 <button class="menu-button"
                         type="button"
@@ -52,21 +58,28 @@
                     <button type="button" onclick="document.getElementById('friendsPanel').scrollIntoView({behavior:'smooth'})">Add Friends</button>
                 </div>
             </div>
+            </div>
 
         </div>
-
-
-        <main class="map-page">
-            <div id="map" role="region" aria-label="Map showing current locations for the selected event"></div>
-        </main>
-        <p id="eventBoundaryLabel" role="status" aria-live="polite">Select an event to view its venue walking boundary.</p>
 
         <section class="backend-panel" aria-label="Event tools">
             <p id="demoNotice" role="status" hidden>Offline demo: changes are saved only in this browser and are not sent to MariaDB.</p>
             <p id="backendStatus" role="status" aria-live="polite"></p>
-            <button id="refreshBackendData" type="button">Refresh events</button>
+            <div class="events-heading">
+                <h2>My Events</h2>
+                <button class="add-event-button" type="button"
+                        onclick="document.getElementById('createEventDetails').open = true; document.getElementById('createEventDetails').scrollIntoView({behavior:'smooth'})"
+                        aria-label="Create an event">+</button>
+            </div>
+            <div id="eventsList" aria-live="polite"></div>
 
-            <details>
+            <main class="map-page">
+                <div id="map" role="region" aria-label="Map showing current locations for the selected event"></div>
+            </main>
+            <p id="eventBoundaryLabel" role="status" aria-live="polite">Select an event to view its venue walking boundary.</p>
+
+            <button id="refreshBackendData" type="button">Refresh events</button>
+            <details id="createEventDetails">
                 <summary>Create an event</summary>
                 <form id="createEventForm">
                     <label>Event name <input id="eventName" maxlength="100" required></label>
@@ -88,9 +101,6 @@
                     <button type="submit">Create event</button>
                 </form>
             </details>
-
-            <h2>My events</h2>
-            <div id="eventsList" aria-live="polite"></div>
 
             <div id="activeEventTools" hidden>
                 <h2 id="activeEventTitle">Selected event</h2>
@@ -140,7 +150,7 @@
                 <ul id="friendsList"></ul>
             </section>
 
-            <section>
+            <section id="notificationsPanel">
                 <h2>Notifications</h2>
                 <ul id="notificationsList"></ul>
             </section>

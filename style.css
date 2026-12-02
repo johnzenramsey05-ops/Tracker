@@ -76,10 +76,10 @@ input:focus {
 }
 .app {
     width: 100%;
-    max-width: 430px;
+    max-width: 1500px;
     min-height: 100vh;
     margin: auto;
-    padding: 30px 25px;
+    padding: 24px 40px 120px;
     background-color: var(--bg-color);
     color: var(--text-color);
 }
@@ -109,8 +109,35 @@ button {
     justify-content: space-between;
     align-items:center;
     width: 100%;
-    margin-bottom: 10px;
+    min-height: 82px;
+    margin-bottom: 18px;
     box-sizing:border-box;
+}
+.brand-title {
+    color: var(--text-color);
+    font-size: clamp(2rem, 3vw, 2.8rem);
+    font-weight: 700;
+    text-decoration: none;
+}
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.header-icon-button {
+    display: flex;
+    width: 58px;
+    height: 58px;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--button-bg-color);
+    color: var(--button-text-color);
+    font-size: 1.65rem;
+    cursor: pointer;
 }
 .top-bar h2{
     margin: 0;
@@ -167,6 +194,11 @@ button {
     display: flex;
     justify-content: center;
     align-items: center;
+}
+.map-page {
+    max-width: 100%;
+    margin: 22px auto 0;
+    padding: 0;
 }
 
 #eventBoundaryLabel {
@@ -394,6 +426,32 @@ button {
 
 /*mobile*/
 @media (max-width: 430px) {
+    .app {
+        padding: 16px 14px 110px;
+    }
+    .top-bar {
+        min-height: 62px;
+    }
+    .header-actions {
+        gap: 8px;
+    }
+    .header-icon-button,
+    .menu-button {
+        width: 46px;
+        height: 46px;
+        min-width: 46px;
+        margin: 0;
+    }
+    .search-button {
+        width: 46px;
+        height: 46px;
+    }
+    .backend-panel {
+        padding: 16px;
+    }
+    #map {
+        height: 420px;
+    }
     .bottom-nav {
         bottom: 15px;
         width: calc(100% - 24px);
@@ -404,13 +462,61 @@ button {
 
 /* Settings & profile cards */
 .backend-panel {
-    max-width: 760px;
+    max-width: 100%;
     margin: 20px auto;
-    padding: 16px;
+    padding: 22px;
     color: var(--text-color);
     background-color: var(--card-bg-color);
     border: 1px solid var(--border-color);
     border-radius: 12px;
+}
+.events-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 20px 0 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-color);
+}
+.events-heading h2 {
+    margin: 0;
+    text-align: left;
+    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+}
+.add-event-button {
+    width: 58px;
+    height: 58px;
+    flex: 0 0 58px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--button-bg-color);
+    color: var(--button-text-color);
+    font-family: Arial, sans-serif;
+    font-size: 2rem;
+    cursor: pointer;
+}
+#eventsList li {
+    margin: 12px 0;
+    padding: 16px;
+    list-style: none;
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    background: var(--bg-color);
+}
+#eventsList li button.event-card-button {
+    min-height: 82px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font-size: clamp(1.1rem, 2vw, 1.5rem);
+    font-weight: 600;
+    line-height: 1.65;
+    text-align: left;
+    white-space: pre-line;
 }
 
 .backend-panel [hidden] {

@@ -519,7 +519,8 @@ async function refreshEvents(selectEventId = null) {
             const item = document.createElement("li");
             const button = document.createElement("button");
             button.type = "button";
-            button.textContent = `${event.eventName} · ${event.eventDate} ${event.eventTime}`;
+            button.className = "event-card-button";
+            button.textContent = `${event.eventName}\n${event.eventDate} · ${event.eventTime}`;
             button.addEventListener("click", () => selectEvent(event));
             item.appendChild(button);
             list.appendChild(item);
