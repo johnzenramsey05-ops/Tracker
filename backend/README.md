@@ -60,6 +60,10 @@ If `/api/health` works but `/api/health/db` fails, check the Web Service's
 - `POST /api/users/register` creates an account and hashes its password with
   Argon2id. Signup requires a self-reported birth date showing age 13 or older;
   the date is checked and discarded rather than stored.
+- Event creation can geocode an address-only venue through Geoapify. Set
+  `GEOCODING_API_KEY` in local `backend/.env` or the Render service Environment
+  settings. The key stays on the backend; the free plan requires provider
+  attribution and has a daily request quota.
 - `POST /api/auth/login`, `GET /api/auth/me`, and `POST /api/auth/logout`
   provide session authentication. State-changing authenticated requests need
   the returned `X-CSRF-Token` header.

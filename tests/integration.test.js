@@ -287,6 +287,60 @@ test("event creation sends venue coordinates, boundary radius, and duration", as
     );
 });
 
+test("event creation accepts a venue address without manual coordinates", async () => {
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, status: 201, json: async () => ({ eventId: 9 }) };
+        }
+    });
+    app.refreshEvents = async () => {};
+    app.bindHomeForms();
+
+    const values = {
+        eventName: "Address lookup meetup",
+        eventDate: "2026-12-05",
+        eventTime: "18:30",
+        eventDurationHours: "2",
+        eventRadius: "250",
+        eventVenueName: "Campus center",
+        eventVenueAddress: "University, Oxford, MS"
+    };
+    for (const [id, value] of Object.entries(values)) elements.get(id).value = value;
+
+    const form = elements.get("createEventForm");
+    await form.handlers.submit({ preventDefault() {}, currentTarget: form });
+
+    const body = JSON.parse(requests[0].options.body);
+    assert.equal(body.location.name, "Campus center");
+    assert.equal(body.location.address, "University, Oxford, MS");
+    assert.equal(Object.hasOwn(body.location, "latitude"), false);
+    assert.equal(Object.hasOwn(body.location, "longitude"), false);
+});
+
+test("finished venue address automatically fills its coordinates", async () => {
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, status: 200, json: async () => ({ latitude: 34.3668, longitude: -89.5192 }) };
+        }
+    });
+    app.bindHomeForms();
+
+    const address = elements.get("eventVenueAddress");
+    address.value = "University, Oxford, MS";
+    address.handlers.input();
+    await address.handlers.change();
+
+    assert.equal(requests[0].url, "/api/geocode");
+    assert.deepEqual(JSON.parse(requests[0].options.body), { address: "University, Oxford, MS" });
+    assert.equal(elements.get("eventVenueLatitude").value, "34.3668");
+    assert.equal(elements.get("eventVenueLongitude").value, "-89.5192");
+    assert.match(elements.get("venuePickerStatus").textContent, /coordinates filled/i);
+});
+
 test("venue map picker fills the event coordinates", () => {
     const leaflet = createLeafletMock();
     const { app, elements } = createApp({ leaflet: leaflet.leaflet });
