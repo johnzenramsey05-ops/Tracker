@@ -193,6 +193,26 @@ class EventLifecycleTests(unittest.TestCase):
     def csrf_for(self, user_id):
         return {"X-CSRF-Token": self.database.csrf[user_id]}
 
+    def test_venue_geocoding_requires_authentication_and_valid_csrf(self):
+        unauthenticated = create_app().test_client().post(
+            "/api/geocode", json={"address": "Oxford, MS"}, headers=self.csrf_for(1)
+        )
+        self.assertEqual(unauthenticated.status_code, 401)
+
+        client = self.client_for(1)
+        invalid_csrf = client.post("/api/geocode", json={"address": "Oxford, MS"})
+        self.assertEqual(invalid_csrf.status_code, 403)
+
+    def test_venue_geocoding_returns_provider_coordinates(self):
+        with patch("backend.app.geocode_address", return_value={"latitude": 34.3, "longitude": -89.5}) as lookup:
+            response = self.client_for(1).post(
+                "/api/geocode", json={"address": "Oxford, MS"}, headers=self.csrf_for(1)
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"latitude": 34.3, "longitude": -89.5})
+        lookup.assert_called_once_with("Oxford, MS")
+
     def test_invitation_is_visible_and_accepted_by_the_invited_account(self):
         host = self.client_for(1)
         invitee = self.client_for(2)
@@ -286,6 +306,32 @@ class EventLifecycleTests(unittest.TestCase):
         self.assertEqual(self.database.created_event[6].isoformat(), "2026-12-04T00:00:00")
         self.assertEqual(self.database.created_event[7], 350)
         self.assertEqual(self.database.created_members, [(8, 1)])
+
+    def test_event_creation_geocodes_address_when_coordinates_are_not_provided(self):
+        with patch("backend.app.geocode_address", return_value={
+            "latitude": 34.3668,
+            "longitude": -89.5192,
+        }) as geocode:
+            response = self.client_for(1).post(
+                "/api/events",
+                json={
+                    "eventName": "Address venue test",
+                    "eventDate": "2026-12-03",
+                    "eventTime": "18:00",
+                    "radiusMeters": 250,
+                    "location": {
+                        "name": "Campus center",
+                        "address": "University, Oxford, MS",
+                    },
+                },
+                headers=self.csrf_for(1),
+            )
+
+        self.assertEqual(response.status_code, 201)
+        geocode.assert_called_once_with("University, Oxford, MS")
+        self.assertEqual(self.database.created_location, (
+            "Campus center", "University, Oxford, MS", 34.3668, -89.5192
+        ))
 
     def test_event_creation_rejects_partial_or_invalid_venue(self):
         response = self.client_for(1).post(

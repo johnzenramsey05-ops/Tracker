@@ -92,6 +92,45 @@ def digest_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+class GeocodingError(RuntimeError):
+    """Raised when Geoapify is unavailable or isn't configured."""
+
+
+class AddressNotFoundError(ValueError):
+    """Raised when Geoapify returns no match for a venue address."""
+
+
+def geocode_address(address):
+    """Look up one venue address through Geoapify without exposing its key."""
+    api_key = os.getenv("GEOCODING_API_KEY", "").strip()
+    if not api_key or api_key.startswith("replace_with_"):
+        raise GeocodingError("Address lookup is not configured.")
+
+    query = urlencode({"text": address, "format": "json", "limit": 1, "apiKey": api_key})
+    req = Request(
+        f"https://api.geoapify.com/v1/geocode/search?{query}",
+        headers={"User-Agent": "CyberTrak/1.0 venue geocoding"},
+    )
+    try:
+        with urlopen(req, timeout=8) as response:
+            result_payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise GeocodingError("Address lookup is temporarily unavailable.") from error
+
+    results = result_payload.get("results") if isinstance(result_payload, dict) else None
+    if not isinstance(results, list) or not results:
+        raise AddressNotFoundError("We couldn't find that address. Add more detail or select the venue on the map.")
+    match = results[0]
+    latitude = match.get("lat") if isinstance(match, dict) else None
+    longitude = match.get("lon") if isinstance(match, dict) else None
+    if (
+        isinstance(latitude, bool) or not isinstance(latitude, (int, float)) or not -90 <= latitude <= 90
+        or isinstance(longitude, bool) or not isinstance(longitude, (int, float)) or not -180 <= longitude <= 180
+    ):
+        raise GeocodingError("Address lookup returned an invalid location.")
+    return {"latitude": latitude, "longitude": longitude}
+
+
 def login_rate_limit_key(scope, value):
     """Hash a login identity/IP bucket without storing its original value."""
     secret = os.getenv("LOGIN_RATE_LIMIT_SECRET", "").strip()
@@ -778,6 +817,24 @@ def create_app():
             "venueLongitude": row[14] if len(row) > 14 else None,
         }
 
+    @app.post("/api/geocode")
+    @authenticated
+    def geocode_venue_address():
+        if not csrf_valid():
+            return jsonify({"error": "Invalid CSRF token."}), 403
+        data, error_response = read_json_object()
+        if error_response:
+            return error_response
+        address = data.get("address")
+        if set(data) != {"address"} or not isinstance(address, str) or not address.strip() or len(address.strip()) > 150:
+            return jsonify({"error": "Enter an address with 1 to 150 characters."}), 400
+        try:
+            return jsonify(geocode_address(address.strip())), 200
+        except AddressNotFoundError as error:
+            return jsonify({"error": str(error)}), 400
+        except GeocodingError as error:
+            return jsonify({"error": str(error)}), 503
+
     @app.post("/api/events")
     @authenticated
     def create_event():
@@ -845,35 +902,49 @@ def create_app():
         if venue is not None:
             if (
                 not isinstance(venue, dict)
-                or not {"name", "latitude", "longitude"}.issubset(venue)
+                or "name" not in venue
                 or not set(venue).issubset({"name", "address", "latitude", "longitude"})
             ):
-                errors.append("location must include name, latitude, and longitude, with optional address.")
+                errors.append("location must include a name and either an address or latitude/longitude coordinates.")
             else:
                 venue_name = venue.get("name")
                 venue_address = venue.get("address")
                 venue_latitude = venue.get("latitude")
                 venue_longitude = venue.get("longitude")
+                has_latitude = "latitude" in venue
+                has_longitude = "longitude" in venue
                 if not isinstance(venue_name, str) or not venue_name.strip() or len(venue_name.strip()) > 100:
                     errors.append("Location name is required and must be 100 characters or fewer.")
                 if venue_address is not None and (
                     not isinstance(venue_address, str) or len(venue_address) > 150
                 ):
                     errors.append("Location address must be 150 characters or fewer.")
-                if (
+                if has_latitude != has_longitude:
+                    errors.append("Provide both latitude and longitude, or leave both blank to look up the address.")
+                if has_latitude and (
                     isinstance(venue_latitude, bool)
                     or not isinstance(venue_latitude, (int, float))
                     or not -90 <= venue_latitude <= 90
                 ):
                     errors.append("Location latitude must be a number from -90 to 90.")
-                if (
+                if has_longitude and (
                     isinstance(venue_longitude, bool)
                     or not isinstance(venue_longitude, (int, float))
                     or not -180 <= venue_longitude <= 180
                 ):
                     errors.append("Location longitude must be a number from -180 to 180.")
+                if not has_latitude and not (isinstance(venue_address, str) and venue_address.strip()):
+                    errors.append("Enter an address or select the venue on the map to set its coordinates.")
         if errors:
             return jsonify({"errors": errors}), 400
+
+        if venue is not None and "latitude" not in venue:
+            try:
+                venue.update(geocode_address(venue["address"].strip()))
+            except AddressNotFoundError as error:
+                return jsonify({"error": str(error)}), 400
+            except GeocodingError as error:
+                return jsonify({"error": str(error)}), 503
 
         connection = None
         cursor = None

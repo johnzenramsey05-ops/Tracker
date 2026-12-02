@@ -13,6 +13,8 @@ let ownMarker = null;
 let eventVenueMarker = null;
 let eventRadiusCircle = null;
 let venuePickerActive = false;
+let venueGeocodingRequestId = 0;
+let lastGeocodedVenueAddress = "";
 let selectedMapEventId = null;
 let hasFittedMapForSelectedEvent = false;
 const eventMemberMarkers = new Map();
@@ -259,6 +261,42 @@ function startNotificationPolling() {
 }
 
 function bindHomeForms() {
+    const addressInput = document.getElementById("eventVenueAddress");
+    addressInput?.addEventListener("input", () => {
+        const address = addressInput.value.trim();
+        if (address !== lastGeocodedVenueAddress) {
+            venueGeocodingRequestId += 1;
+            lastGeocodedVenueAddress = "";
+            document.getElementById("eventVenueLatitude").value = "";
+            document.getElementById("eventVenueLongitude").value = "";
+            const status = document.getElementById("venuePickerStatus");
+            if (status) status.textContent = address ? "Finish entering the address to look up its coordinates." : "";
+        }
+    });
+    addressInput?.addEventListener("change", async () => {
+        const address = addressInput.value.trim();
+        if (!address || address === lastGeocodedVenueAddress) return;
+        const requestId = ++venueGeocodingRequestId;
+        const status = document.getElementById("venuePickerStatus");
+        if (localStorage.getItem(DEMO_ACTIVE_KEY) === "true") {
+            if (status) status.textContent = "Address lookup is unavailable in the offline demo. Choose the venue on the map or enter coordinates.";
+            return;
+        }
+        if (status) status.textContent = "Looking up venue address...";
+        try {
+            const coordinates = await apiRequest("/api/geocode", {
+                method: "POST",
+                body: { address }
+            });
+            if (requestId !== venueGeocodingRequestId || addressInput.value.trim() !== address) return;
+            document.getElementById("eventVenueLatitude").value = String(coordinates.latitude);
+            document.getElementById("eventVenueLongitude").value = String(coordinates.longitude);
+            lastGeocodedVenueAddress = address;
+            if (status) status.textContent = `Coordinates filled: ${coordinates.latitude}, ${coordinates.longitude}`;
+        } catch (error) {
+            if (requestId === venueGeocodingRequestId && status) status.textContent = error.message;
+        }
+    });
     document.getElementById("refreshBackendData")?.addEventListener("click", async () => {
         await refreshEvents();
         await Promise.allSettled([loadInvitations(), loadFriends(), loadNotifications()]);
@@ -279,6 +317,8 @@ function bindHomeForms() {
             const latitudeText = document.getElementById("eventVenueLatitude").value.trim();
             const longitudeText = document.getElementById("eventVenueLongitude").value.trim();
             const hasVenueInput = venueName || venueAddress || latitudeText || longitudeText;
+            const hasLatitude = latitudeText !== "";
+            const hasLongitude = longitudeText !== "";
             if (!Number.isFinite(durationHours) || durationHours < 0.5 || durationHours > 72) {
                 throw new Error("Event duration must be between 0.5 and 72 hours.");
             }
@@ -287,15 +327,26 @@ function bindHomeForms() {
             }
             let location = null;
             if (hasVenueInput) {
-                if (!venueName || latitudeText === "" || longitudeText === "") {
-                    throw new Error("A venue needs a name, latitude, and longitude. Choose a point on the map or enter coordinates.");
+                if (!venueName) {
+                    throw new Error("Enter a venue name.");
+                }
+                if (hasLatitude !== hasLongitude) {
+                    throw new Error("Enter both coordinates or leave both blank to look up the address.");
+                }
+                if (!hasLatitude && !venueAddress) {
+                    throw new Error("Enter a venue address or choose its coordinates on the map.");
                 }
                 location = {
                     name: venueName,
-                    address: venueAddress || null,
-                    latitude: Number(latitudeText),
-                    longitude: Number(longitudeText)
+                    address: venueAddress || null
                 };
+                if (hasLatitude && hasLongitude) {
+                    location.latitude = Number(latitudeText);
+                    location.longitude = Number(longitudeText);
+                }
+                setBackendStatus(!hasLatitude && venueAddress
+                    ? "Finding the venue address and creating the event..."
+                    : "Creating event...");
             }
             const result = await apiRequest("/api/events", {
                 method: "POST",
@@ -310,6 +361,7 @@ function bindHomeForms() {
                 }
             });
             form.reset();
+            lastGeocodedVenueAddress = "";
             setBackendStatus("Event created.");
             await refreshEvents(result.eventId);
         } catch (error) {
