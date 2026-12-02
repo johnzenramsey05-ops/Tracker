@@ -10,6 +10,8 @@ let sendingLocation = false;
 const locationSharingEventIds = new Set();
 let currentUserId = null;
 let ownMarker = null;
+let eventVenueMarker = null;
+let eventRadiusCircle = null;
 let venuePickerActive = false;
 let selectedMapEventId = null;
 let hasFittedMapForSelectedEvent = false;
@@ -52,6 +54,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch {
         window.location.replace("LoginPage.html");
     }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("forgotPasswordForm")?.addEventListener("submit", event => {
+        event.preventDefault();
+        sendResetEmail();
+    });
+    document.getElementById("resetPasswordForm")?.addEventListener("submit", event => {
+        event.preventDefault();
+        completePasswordReset();
+    });
 });
 
 async function apiRequest(path, options = {}) {
@@ -441,6 +454,7 @@ async function refreshEvents(selectEventId = null) {
             selectedEvent = null;
             selectedMapEventId = null;
             hasFittedMapForSelectedEvent = false;
+            clearEventVenueLayers();
             clearEventMemberMarkers();
             eventMemberColors.clear();
             document.getElementById("activeEventTools").hidden = true;
@@ -476,6 +490,7 @@ function selectEvent(event) {
         eventMemberColors.clear();
         selectedMapEventId = event.eventId;
         hasFittedMapForSelectedEvent = false;
+        drawEventVenueBoundary(event);
     }
     selectedEvent = event;
     selectedEventId = event.eventId;
@@ -631,14 +646,69 @@ async function loadEventLocations(eventId) {
         }
         if (locations.length === 0) appendTextItem(list, "No members are sharing a location yet.");
 
-        if (!hasFittedMapForSelectedEvent && locations.length) {
-            const points = locations.map(location => [location.latitude, location.longitude]);
-            if (points.length === 1) map?.setView(points[0], Math.max(map.getZoom(), 14));
-            else map?.fitBounds(points, { padding: [28, 28], maxZoom: 15 });
+        if (!hasFittedMapForSelectedEvent && (locations.length || eventRadiusCircle)) {
+            if (eventRadiusCircle && typeof map?.fitBounds === "function") {
+                const bounds = eventRadiusCircle.getBounds();
+                locations.forEach(location => bounds.extend([location.latitude, location.longitude]));
+                map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16 });
+            } else if (locations.length === 1) {
+                map?.setView([locations[0].latitude, locations[0].longitude], Math.max(map.getZoom(), 14));
+            } else if (locations.length > 1) {
+                map?.fitBounds(locations.map(location => [location.latitude, location.longitude]), { padding: [28, 28], maxZoom: 15 });
+            }
             hasFittedMapForSelectedEvent = true;
         }
     } catch (error) {
         setBackendStatus(error.message);
+    }
+}
+
+function clearEventVenueLayers() {
+    if (eventVenueMarker) map?.removeLayer(eventVenueMarker);
+    if (eventRadiusCircle) map?.removeLayer(eventRadiusCircle);
+    eventVenueMarker = null;
+    eventRadiusCircle = null;
+}
+
+function drawEventVenueBoundary(event) {
+    clearEventVenueLayers();
+    const label = document.getElementById("eventBoundaryLabel");
+    const latitude = Number(event?.venueLatitude);
+    const longitude = Number(event?.venueLongitude);
+    const radiusMeters = Number(event?.radiusMeters);
+    if (
+        event?.venueLatitude === null || event?.venueLatitude === undefined
+        || event?.venueLongitude === null || event?.venueLongitude === undefined
+        || !Number.isFinite(latitude) || !Number.isFinite(longitude)
+        || !Number.isFinite(radiusMeters) || radiusMeters <= 0
+    ) {
+        if (label) label.textContent = "This event has no venue set, so its walking boundary cannot be shown.";
+        return;
+    }
+
+    initializeMap();
+    if (!map || typeof L === "undefined" || typeof L.circle !== "function") {
+        if (label) label.textContent = "The map cannot display this event's venue boundary right now.";
+        return;
+    }
+    eventRadiusCircle = L.circle([latitude, longitude], {
+        radius: radiusMeters,
+        color: "#f59e0b",
+        weight: 3,
+        fillColor: "#fbbf24",
+        fillOpacity: 0.16,
+        interactive: false
+    }).addTo(map);
+    const venuePopup = document.createElement("span");
+    venuePopup.textContent = `${event.eventName} venue`;
+    eventVenueMarker = L.marker([latitude, longitude]).addTo(map)
+        .bindPopup(venuePopup);
+    if (label) {
+        const feet = Math.round(radiusMeters * 3.28084);
+        label.textContent = `Venue boundary: ${radiusMeters} m (${feet.toLocaleString()} ft) from the venue. The circle is a straight-line radius, not a walking-route distance.`;
+    }
+    if (typeof map.fitBounds === "function" && typeof eventRadiusCircle.getBounds === "function") {
+        map.fitBounds(eventRadiusCircle.getBounds(), { padding: [32, 32], maxZoom: 16 });
     }
 }
 
@@ -932,12 +1002,14 @@ async function createAccount() {
     const firstName = document.getElementById("firstName").value;
     const lastName = document.getElementById("lastName").value;
     const email = document.getElementById("email").value;
+    const birthDate = document.getElementById("birthDate").value;
     const password = document.getElementById("password").value;
     const confirmPassword = document.getElementById("confirmPassword").value;
     const message = document.getElementById("registrationMessage");
     const errors = window.CyberTrakValidation.validateRegistration({
         firstName,
         lastName,
+        birthDate,
         username: userName,
         email,
         password,
@@ -961,6 +1033,7 @@ async function createAccount() {
             body: JSON.stringify({
                 firstName,
                 lastName,
+                birthDate,
                 email,
                 username: userName,
                 password
@@ -1046,18 +1119,76 @@ function cancelSOS() {
 function call911() {
     window.location.href = "tel:911";
 }
-//send reset email
-function sendResetEmail() {
+// Request a one-time password reset link without revealing whether an account exists.
+async function sendResetEmail() {
     const email = document.getElementById("resetEmail").value.trim();
+    const message = document.getElementById("resetMessage");
+    const button = document.querySelector("#forgotPasswordForm button[type='submit']");
 
     if (email === "") {
-        document.getElementById("resetMessage").textContent =
-            "Please enter your email.";
+        message.textContent = "Please enter your email.";
         return;
     }
 
-    document.getElementById("resetMessage").textContent =
-        "Password reset instructions have been sent to your email.";
+    if (button) button.disabled = true;
+    message.textContent = "Requesting a reset link...";
+    try {
+        const response = await fetch("/api/auth/password-reset", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ email })
+        });
+        const result = await response.json().catch(() => ({}));
+        message.textContent = response.ok
+            ? result.message || "If an account exists for that email, a reset link will be sent."
+            : result.error || "Could not request a reset link. Please try again later.";
+    } catch {
+        message.textContent = "Could not reach CyberTrak. Check your connection and try again.";
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
+async function completePasswordReset() {
+    const message = document.getElementById("resetPasswordMessage");
+    const form = document.getElementById("resetPasswordForm");
+    const button = form?.querySelector("button[type='submit']");
+    const token = new URLSearchParams(window.location.search || "").get("token");
+    const password = document.getElementById("newPassword").value;
+    const confirmation = document.getElementById("confirmNewPassword").value;
+
+    if (!token) {
+        message.textContent = "This password reset link is invalid or expired. Request a new link.";
+        return;
+    }
+    if (password !== confirmation) {
+        message.textContent = "The passwords do not match.";
+        return;
+    }
+
+    if (button) button.disabled = true;
+    message.textContent = "Updating your password...";
+    try {
+        const response = await fetch("/api/auth/password-reset/confirm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ token, password })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const errors = Array.isArray(result.errors) ? result.errors : [result.error || "Could not update the password."];
+            message.textContent = errors.join(" ");
+            return;
+        }
+        message.textContent = result.message || "Password updated. You can now sign in.";
+        form.hidden = true;
+    } catch {
+        message.textContent = "Could not reach CyberTrak. Check your connection and try again.";
+    } finally {
+        if (button) button.disabled = false;
+    }
 }
 //appearance
 const appearanceOptions = document.querySelectorAll(

@@ -58,7 +58,8 @@ If `/api/health` works but `/api/health/db` fails, check the Web Service's
 ## API overview
 
 - `POST /api/users/register` creates an account and hashes its password with
-  Argon2id.
+  Argon2id. Signup requires a self-reported birth date showing age 13 or older;
+  the date is checked and discarded rather than stored.
 - `POST /api/auth/login`, `GET /api/auth/me`, and `POST /api/auth/logout`
   provide session authentication. State-changing authenticated requests need
   the returned `X-CSRF-Token` header.
@@ -73,14 +74,34 @@ If `/api/health` works but `/api/health/db` fails, check the Web Service's
 The API does not send SOS requests to emergency services, and it does not
 currently run a background scheduler or push-notification service.
 
+## Password reset email
+
+Password reset uses the Resend email API. Create a Resend API key and verify the
+sender domain with Resend before expecting mail delivery. Set these variables in
+the Render Web Service's Environment page:
+
+- `EMAIL_PROVIDER_API_KEY`: the Resend API key (keep it secret).
+- `EMAIL_FROM_ADDRESS`: a sender address on the verified domain, for example
+  `CyberTrak <no-reply@your-domain.example>`.
+- `PUBLIC_APP_URL`: the public HTTPS origin of this Render service, without a
+  trailing slash (for example, `https://your-service.onrender.com`).
+
+For the existing Render database, run
+`databases/migrations/007_password_reset_tokens.sql` once in pgAdmin's Query
+Tool while connected to the app database. Do not rerun the full schema against
+an existing database. The reset page issues a one-time link that expires after
+30 minutes; after a successful reset, existing sessions are revoked. Without
+the email settings and migration, reset requests will not work.
+
 ## Schema and environment
 
 `databases/schema.sql` is the complete PostgreSQL schema for a fresh database,
 including sessions, login throttling, event invitations, location sharing,
 preferences, messages, polls, and SOS. The numbered files in
-`databases/migrations/` are historical MariaDB migrations; they are not a
-PostgreSQL upgrade path. For a fresh Render database, apply the current schema
-file once.
+`databases/migrations/001` through `006` are historical MariaDB migrations;
+they are not a PostgreSQL upgrade path. Migration `007` is the PostgreSQL
+password-reset migration for an existing PostgreSQL database. For a fresh
+Render database, apply the current schema file once.
 
 See `.env.example` for supported database, session, map, notification, and
 email configuration placeholders. The frontend uses browser geolocation and

@@ -14,6 +14,8 @@ function createApp(options = {}) {
         style: {},
         value: "",
         textContent: "",
+        hidden: false,
+        disabled: false,
         handlers: {},
         addEventListener(name, callback) {
             this.handlers[name] = callback;
@@ -35,6 +37,7 @@ function createApp(options = {}) {
         "firstName",
         "lastName",
         "email",
+        "birthDate",
         "confirmPassword",
         "registrationMessage",
         "usernameOrEmail",
@@ -42,6 +45,11 @@ function createApp(options = {}) {
         "password",
         "resetEmail",
         "resetMessage",
+        "newPassword",
+        "confirmNewPassword",
+        "resetPasswordMessage",
+        "forgotPasswordForm",
+        "resetPasswordForm",
         "searchButton",
         "search-container",
         "searchInput",
@@ -56,7 +64,8 @@ function createApp(options = {}) {
         "eventVenueAddress",
         "eventVenueLatitude",
         "eventVenueLongitude",
-        "venuePickerStatus"
+        "venuePickerStatus",
+        "eventBoundaryLabel"
     ]) {
         elements.set(id, makeElement());
     }
@@ -76,6 +85,11 @@ function createApp(options = {}) {
             }
             return elements.get(id);
         },
+        createElement(tagName) {
+            const element = makeElement();
+            element.tagName = tagName;
+            return element;
+        },
         querySelectorAll() {
             return [];
         },
@@ -83,7 +97,8 @@ function createApp(options = {}) {
             return makeElement();
         },
         addEventListener(name, callback) {
-            listeners[name] = callback;
+            listeners[name] ||= [];
+            listeners[name].push(callback);
         }
     };
 
@@ -113,7 +128,7 @@ function createApp(options = {}) {
         localStorage,
         navigator: options.navigator || {},
         window: {
-            location: { href: "" },
+            location: { href: "", search: options.search || "" },
             CyberTrakValidation: require("../validation.js"),
             matchMedia() {
                 return matchMedia;
@@ -131,6 +146,7 @@ function createApp(options = {}) {
         },
         alert() {},
         fetch: options.fetch || (async () => ({ ok: false, json: async () => ({}) })),
+        URLSearchParams,
         L: options.leaflet,
         Date
     };
@@ -156,6 +172,7 @@ function createLeafletMock() {
         setView: [],
         tileLayer: [],
         marker: [],
+        circles: [],
         setLatLng: [],
         events: {}
     };
@@ -166,6 +183,15 @@ function createLeafletMock() {
         },
         on(name, callback) {
             calls.events[name] = callback;
+            return this;
+        },
+        fitBounds(bounds, options) {
+            calls.fitBounds = { bounds, options };
+            return this;
+        },
+        removeLayer(layer) {
+            calls.removedLayers ||= [];
+            calls.removedLayers.push(layer);
             return this;
         }
     };
@@ -196,6 +222,27 @@ function createLeafletMock() {
         marker(coords) {
             calls.marker.push(coords);
             return marker;
+        },
+        circle(coords, options) {
+            const circle = {
+                coords,
+                options,
+                addTo(targetMap) {
+                    assert.equal(targetMap, map);
+                    return this;
+                },
+                getBounds() {
+                    return {
+                        points: [coords],
+                        extend(point) {
+                            this.points.push(point);
+                            return this;
+                        }
+                    };
+                }
+            };
+            calls.circles.push(circle);
+            return circle;
         }
     };
     return { calls, leaflet };

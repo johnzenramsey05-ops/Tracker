@@ -35,21 +35,55 @@ test("login submits the credentials to the API before opening the home page", as
     assert.equal(app.window.location.href, "HomePage.html");
 });
 
-test("password reset rejects blank input and accepts a nonblank address", () => {
-    const { app, elements } = createApp();
+test("password reset rejects blank input and submits an email to the backend", async () => {
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return {
+                ok: true,
+                json: async () => ({ message: "If an account exists for that email, a reset link will be sent." })
+            };
+        }
+    });
     const email = elements.get("resetEmail");
     const message = elements.get("resetMessage");
 
     email.value = "   ";
-    app.sendResetEmail();
+    await app.sendResetEmail();
     assert.equal(message.textContent, "Please enter your email.");
 
     email.value = "friend@example.com";
-    app.sendResetEmail();
+    await app.sendResetEmail();
+    assert.equal(requests[0].url, "/api/auth/password-reset");
+    assert.deepEqual(JSON.parse(requests[0].options.body), { email: "friend@example.com" });
     assert.equal(
         message.textContent,
-        "Password reset instructions have been sent to your email."
+        "If an account exists for that email, a reset link will be sent."
     );
+});
+
+test("password reset submits the token and new password, then reports success", async () => {
+    const requests = [];
+    const { app, elements } = createApp({
+        search: "?token=one-time-token",
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, json: async () => ({ message: "Password updated. You can now sign in." }) };
+        }
+    });
+    elements.get("newPassword").value = "SafeExample9!";
+    elements.get("confirmNewPassword").value = "SafeExample9!";
+
+    await app.completePasswordReset();
+
+    assert.equal(requests[0].url, "/api/auth/password-reset/confirm");
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+        token: "one-time-token",
+        password: "SafeExample9!"
+    });
+    assert.equal(elements.get("resetPasswordMessage").textContent, "Password updated. You can now sign in.");
+    assert.equal(elements.get("resetPasswordForm").hidden, true);
 });
 
 test("search opens and focuses the input, then clears and closes", () => {

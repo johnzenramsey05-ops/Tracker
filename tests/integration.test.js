@@ -113,6 +113,7 @@ test("account creation sends validated fields to the registration API", async ()
     elements.get("userName").value = "alexjones";
     elements.get("firstName").value = "Alex";
     elements.get("lastName").value = "Jones";
+    elements.get("birthDate").value = "2000-01-01";
     elements.get("email").value = "alex.jones@example.com";
     elements.get("password").value = "SafeExample9!";
     elements.get("confirmPassword").value = "SafeExample9!";
@@ -123,6 +124,7 @@ test("account creation sends validated fields to the registration API", async ()
     assert.deepEqual(JSON.parse(requests[0].options.body), {
         firstName: "Alex",
         lastName: "Jones",
+        birthDate: "2000-01-01",
         email: "alex.jones@example.com",
         username: "alexjones",
         password: "SafeExample9!"
@@ -131,28 +133,44 @@ test("account creation sends validated fields to the registration API", async ()
     assert.equal(app.window.location.href, "LoginPage.html");
 });
 
-test("forgot-password page connects its input, feedback, and back navigation", () => {
+test("forgot-password page requests a reset link through the backend", async () => {
     const html = loadPage("ForgotPassword.html");
-    const { app, elements } = createApp();
+    const requests = [];
+    const { app, elements } = createApp({
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, json: async () => ({ message: "If an account exists for that email, a reset link will be sent." }) };
+        }
+    });
 
     assert.match(html, /id=["']resetEmail["']/);
     assert.match(html, /id=["']resetMessage["']/);
+    assert.match(html, /id=["']forgotPasswordForm["']/);
     elements.get("resetEmail").value = "   ";
-    clickButton(app, html, "Send Reset Email");
+    await app.sendResetEmail();
     assert.equal(
         elements.get("resetMessage").textContent,
         "Please enter your email."
     );
 
     elements.get("resetEmail").value = "friend@example.com";
-    clickButton(app, html, "Send Reset Email");
+    await app.sendResetEmail();
+    assert.equal(requests[0].url, "/api/auth/password-reset");
     assert.equal(
         elements.get("resetMessage").textContent,
-        "Password reset instructions have been sent to your email."
+        "If an account exists for that email, a reset link will be sent."
     );
 
-    clickButton(app, html, "Back to Login");
+    app.goToLogin();
     assert.equal(app.window.location.href, "LoginPage.html");
+});
+
+test("reset-password page provides a secure token and new password form", () => {
+    const html = loadPage("ResetPassword.html");
+    assert.match(html, /data-reset-password=["']true["']/);
+    assert.match(html, /id=["']newPassword["']/);
+    assert.match(html, /id=["']confirmNewPassword["']/);
+    assert.match(frontendScript, /\/api\/auth\/password-reset\/confirm/);
 });
 
 test("home page displays the authenticated map, menu, and SOS controls", () => {
@@ -164,6 +182,7 @@ test("home page displays the authenticated map, menu, and SOS controls", () => {
         /<script\b[^>]*src=["']https:\/\/unpkg\.com\/leaflet@1\.9\.4\/dist\/leaflet\.js["'][^>]*>/i
     );
     assert.match(html, /id=["']map["']/);
+    assert.match(html, /id=["']eventBoundaryLabel["']/);
     assert.match(html, /data-require-auth=["']true["']/);
     assert.match(html, /onclick=["']toggleMenu\(\)["']/);
     assert.match(html, /onclick=["']SOS\(\)["']/);
@@ -279,6 +298,29 @@ test("venue map picker fills the event coordinates", () => {
     assert.equal(elements.get("eventVenueLatitude").value, "34.366812");
     assert.equal(elements.get("eventVenueLongitude").value, "-89.519235");
     assert.match(elements.get("venuePickerStatus").textContent, /coordinates selected/i);
+});
+
+test("selected event draws its venue and saved radius on the map", () => {
+    const leaflet = createLeafletMock();
+    const { app, elements } = createApp({ leaflet: leaflet.leaflet });
+    app.initializeMap();
+    app.loadEventLocations = async () => {};
+    app.loadMessages = async () => {};
+    app.loadPolls = async () => {};
+
+    app.selectEvent({
+        eventId: 42,
+        eventName: "Campus meetup",
+        role: "host",
+        radiusMeters: 350,
+        venueLatitude: 34.3668,
+        venueLongitude: -89.5192
+    });
+
+    assert.equal(JSON.stringify(leaflet.calls.circles[0].coords), JSON.stringify([34.3668, -89.5192]));
+    assert.equal(leaflet.calls.circles[0].options.radius, 350);
+    assert.equal(JSON.stringify(leaflet.calls.marker[0]), JSON.stringify([34.3668, -89.5192]));
+    assert.match(elements.get("eventBoundaryLabel").textContent, /350 m \(1,148 ft\)/);
 });
 
 test("frontend location sharing and SOS use the backend event API contract", async () => {
