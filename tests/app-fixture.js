@@ -14,17 +14,17 @@ function createApp(options = {}) {
         style: {},
         value: "",
         textContent: "",
-        classList: {
-            add(value) {
-                this.values.add(value);
-            },
-            remove(value) {
-                this.values.delete(value);
-            },
-            contains(value) {
-                return this.values.has(value);
-            },
-            values: new Set()
+        hidden: false,
+        disabled: false,
+        handlers: {},
+        addEventListener(name, callback) {
+            this.handlers[name] = callback;
+        },
+        querySelector() {
+            return { disabled: false };
+        },
+        reset() {
+            this.wasReset = true;
         },
         focus() {
             this.focused = true;
@@ -33,14 +33,40 @@ function createApp(options = {}) {
 
     for (const id of [
         "locationMessage",
+        "userName",
+        "firstName",
+        "lastName",
+        "email",
+        "birthDate",
+        "confirmPassword",
+        "registrationMessage",
+        "usernameOrEmail",
+        "loginMessage",
+        "password",
         "resetEmail",
         "resetMessage",
-        "searchContainer",
-        "searchInput"
+        "newPassword",
+        "confirmNewPassword",
+        "resetPasswordMessage",
+        "forgotPasswordForm",
+        "resetPasswordForm",
+        "searchButton",
+        "search-container",
+        "searchInput",
+        "createEventForm",
+        "eventName",
+        "eventDescription",
+        "eventDate",
+        "eventTime",
+        "eventDurationHours",
+        "eventRadius",
+        "eventVenueName",
+        "eventVenueAddress",
+        "eventVenueLatitude",
+        "eventVenueLongitude",
+        "venuePickerStatus",
+        "eventBoundaryLabel"
     ]) {
-        elements.set(id, makeElement());
-    }
-    for (const id of options.elementIds || []) {
         elements.set(id, makeElement());
     }
 
@@ -54,23 +80,25 @@ function createApp(options = {}) {
         },
         hidden: false,
         getElementById(id) {
-            return elements.get(id) || null;
+            if (!elements.has(id)) {
+                elements.set(id, makeElement());
+            }
+            return elements.get(id);
+        },
+        createElement(tagName) {
+            const element = makeElement();
+            element.tagName = tagName;
+            return element;
         },
         querySelectorAll() {
             return [];
         },
-        querySelector(selector) {
-            return options.selectors && options.selectors[selector] || null;
-        },
-        createElement() {
-            return {
-                classList: {
-                    add() {}
-                }
-            };
+        querySelector() {
+            return makeElement();
         },
         addEventListener(name, callback) {
-            listeners[name] = callback;
+            listeners[name] ||= [];
+            listeners[name].push(callback);
         }
     };
 
@@ -81,12 +109,16 @@ function createApp(options = {}) {
     const storage = new Map(
         Object.entries(options.storage || {})
     );
+    const intervals = [];
     const localStorage = {
         getItem(key) {
             return storage.has(key) ? storage.get(key) : null;
         },
         setItem(key, value) {
             storage.set(key, String(value));
+        },
+        removeItem(key) {
+            storage.delete(key);
         }
     };
 
@@ -94,55 +126,43 @@ function createApp(options = {}) {
         console: { log() {} },
         document,
         localStorage,
-        sessionStorage: createStorage(options.sessionStorage),
         navigator: options.navigator || {},
         window: {
-            location: { href: "" },
+            location: { href: "", search: options.search || "" },
             CyberTrakValidation: require("../validation.js"),
             matchMedia() {
                 return matchMedia;
-            }
+            },
+            setTimeout(callback) {
+                callback();
+            },
+            setInterval(callback, delay) {
+                const id = intervals.length + 1;
+                intervals.push({ id, callback, delay });
+                return id;
+            },
+            clearInterval() {},
+            clearTimeout() {}
         },
         alert() {},
+        fetch: options.fetch || (async () => ({ ok: false, json: async () => ({}) })),
+        URLSearchParams,
         L: options.leaflet,
-        setInterval(callback, delay) {
-            timers.push({ callback, delay, active: true });
-            return timers.length;
-        },
-        clearInterval(id) {
-            if (timers[id - 1]) {
-                timers[id - 1].active = false;
-            }
-        },
         Date
     };
-    const timers = [];
     vm.createContext(sandbox);
     vm.runInContext(appScript, sandbox, { filename: "JavaScript.js" });
 
     return {
         app: sandbox,
+        run(code) {
+            return vm.runInContext(`(async () => { ${code} })()`, sandbox);
+        },
         elements,
         listeners,
         rootAttributes,
         storage,
-        timers,
-        sessionStorage: sandbox.sessionStorage
-    };
-}
-
-function createStorage(initialValues = {}) {
-    const values = new Map(Object.entries(initialValues));
-    return {
-        getItem(key) {
-            return values.has(key) ? values.get(key) : null;
-        },
-        setItem(key, value) {
-            values.set(key, String(value));
-        },
-        removeItem(key) {
-            values.delete(key);
-        }
+        intervals
     };
 }
 
@@ -152,11 +172,26 @@ function createLeafletMock() {
         setView: [],
         tileLayer: [],
         marker: [],
-        setLatLng: []
+        circles: [],
+        setLatLng: [],
+        events: {}
     };
     const map = {
         setView(coords, zoom) {
             calls.setView.push({ coords, zoom });
+            return this;
+        },
+        on(name, callback) {
+            calls.events[name] = callback;
+            return this;
+        },
+        fitBounds(bounds, options) {
+            calls.fitBounds = { bounds, options };
+            return this;
+        },
+        removeLayer(layer) {
+            calls.removedLayers ||= [];
+            calls.removedLayers.push(layer);
             return this;
         }
     };
@@ -187,6 +222,27 @@ function createLeafletMock() {
         marker(coords) {
             calls.marker.push(coords);
             return marker;
+        },
+        circle(coords, options) {
+            const circle = {
+                coords,
+                options,
+                addTo(targetMap) {
+                    assert.equal(targetMap, map);
+                    return this;
+                },
+                getBounds() {
+                    return {
+                        points: [coords],
+                        extend(point) {
+                            this.points.push(point);
+                            return this;
+                        }
+                    };
+                }
+            };
+            calls.circles.push(circle);
+            return circle;
         }
     };
     return { calls, leaflet };

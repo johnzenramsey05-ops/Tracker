@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CyberTrak | System Flow Playback</title>
+    <style>
+        :root { color-scheme: dark; font: 15px/1.5 "Segoe UI", sans-serif; background: #09111d; color: #e8eef7; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 5% 0%, #172d43 0, transparent 44%), #09111d; }
+        main { width: min(1120px, 94vw); margin: auto; padding: 34px 0 56px; }
+        header { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+        .eyebrow { color: #67dfb4; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+        h1 { margin: 5px 0; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.04em; }
+        p { color: #a9b8c9; margin: 0; }
+        button { border: 0; border-radius: 10px; padding: 12px 18px; background: #42d6a4; color: #082017; font: inherit; font-weight: 800; cursor: pointer; }
+        button:disabled { opacity: .55; cursor: wait; }
+        .layout { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+        .panel { border: 1px solid #26394c; border-radius: 16px; background: #101c29e8; overflow: hidden; box-shadow: 0 18px 50px #0003; }
+        .panel-title { padding: 15px 18px; border-bottom: 1px solid #26394c; font-weight: 750; display: flex; justify-content: space-between; }
+        .map { height: 270px; position: relative; overflow: hidden; background-color: #142a37; background-image: linear-gradient(28deg, transparent 47%, #356071 48%, #356071 50%, transparent 51%), linear-gradient(115deg, transparent 43%, #263e52 44%, #263e52 45%, transparent 46%), linear-gradient(0deg, transparent 89%, #315064 90%, #315064 91%, transparent 92%); background-size: 210px 160px, 190px 170px, 100% 95px; }
+        .map::after { content: "OXFORD  ·  CAMPUS DISTRICT"; position: absolute; left: 18px; bottom: 14px; color: #7798a6; font-size: 11px; letter-spacing: .14em; }
+        .venue { position: absolute; left: 66%; top: 37%; width: 13px; height: 13px; border-radius: 50%; background: #f6bd4b; box-shadow: 0 0 0 7px #f6bd4b33, 0 0 22px #f6bd4b; }
+        .person { position: absolute; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 3px solid #e9f3ff; background: #3984ff; box-shadow: 0 4px 15px #0008; transition: left 1.2s ease, top 1.2s ease, background .3s; left: 24%; top: 70%; }
+        .person::after { content: "Alex"; position: absolute; top: 34px; font-size: 11px; font-weight: 700; text-shadow: 0 2px 5px #000; }
+        .person.moving { left: 54%; top: 48%; background: #a66cff; }
+        .person.at-venue { left: 64%; top: 42%; background: #38cf9b; }
+        .map-caption { padding: 10px 16px; font-size: 13px; color: #a9b8c9; }
+        .live-data { min-height: 120px; padding: 15px 18px; border-top: 1px solid #26394c; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .tile { border-radius: 10px; background: #172638; padding: 11px; color: #9cafc3; font-size: 12px; }
+        .tile strong { color: #f1f6fc; display: block; font-size: 15px; margin-top: 3px; }
+        ol { list-style: none; padding: 4px 18px 16px; margin: 0; max-height: 490px; overflow: auto; }
+        li { display: grid; grid-template-columns: 26px 1fr; gap: 11px; padding: 11px 0; border-bottom: 1px solid #203142; color: #879aaf; transition: color .2s; }
+        li:last-child { border: 0; }
+        .dot { height: 23px; width: 23px; border-radius: 50%; display: grid; place-items: center; background: #223448; font-size: 12px; }
+        li.active { color: #fff; } li.active .dot { background: #247c66; color: #a8ffe2; box-shadow: 0 0 0 4px #247c6638; }
+        li.done { color: #a9bdc9; } li.done .dot { background: #244b43; color: #6ce0b7; }
+        .feed { margin-top: 18px; }
+        .feed-content { height: 185px; overflow: auto; padding: 12px 18px; font: 13px/1.7 Consolas, monospace; color: #a6bac7; }
+        .feed-content div::before { content: "› "; color: #62d9ac; }
+        .status { color: #67dfb4; }
+        .disclaimer { margin-top: 18px; border-left: 3px solid #f6bd4b; padding: 10px 14px; background: #f6bd4b0d; font-size: 13px; }
+        @media (max-width: 760px) { header { align-items: start; flex-direction: column; } .layout { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <div><div class="eyebrow">CyberTrak · system journey</div><h1>Watch the app flow</h1><p>A paced playback of the core user journey, with each action and result shown.</p></div>
+            <button id="run" type="button">▶ Run playback</button>
+        </header>
+        <section class="layout" aria-label="System flow playback">
+            <div>
+                <article class="panel">
+                    <div class="panel-title"><span>Live app state</span><span id="phase" class="status">Ready</span></div>
+                    <div class="map" aria-label="Illustrative map"><span class="venue"></span><span class="person" id="marker">●</span></div>
+                    <div class="map-caption" id="map-caption">The member marker will move as location sharing is tested.</div>
+                    <div class="live-data">
+                        <div class="tile">Selected event<strong id="event-name">No event yet</strong></div>
+                        <div class="tile">Event members<strong id="member-state">Waiting</strong></div>
+                        <div class="tile">Event chat<strong id="chat-state">No messages</strong></div>
+                        <div class="tile">Safety alert<strong id="sos-state">Standby</strong></div>
+                    </div>
+                </article>
+                <article class="panel feed"><div class="panel-title">Playback log <span id="counter">0 / 14</span></div><div class="feed-content" id="feed" aria-live="polite"></div></article>
+            </div>
+            <article class="panel">
+                <div class="panel-title"><span>Journey checklist</span><span id="overall">Not started</span></div>
+                <ol id="steps"></ol>
+            </article>
+        </section>
+        <p class="disclaimer">This visual playback runs the frontend’s offline demo API against isolated sample data. It does not write to MariaDB or test a live backend. The map is an animation for the walkthrough, not a real map or GPS feed.</p>
+    </main>
+    <script src="../JavaScript.js"></script>
+    <script>
+        const steps = [
+            "Accept an event invitation", "Create an event and venue", "Accept a friend request", "Send an event invitation",
+            "Send and load an event message", "Create and vote in a poll", "Enable event location sharing", "Publish and load a location",
+            "Send SOS and load its notification", "Mark the alert as read", "Save profile preferences", "Delete the event", "End demo session"
+        ];
+        const list = document.getElementById("steps");
+        const feed = document.getElementById("feed");
+        const runButton = document.getElementById("run");
+        const rows = steps.map((label, index) => {
+            const row = document.createElement("li");
+            row.innerHTML = `<span class="dot">${index + 1}</span><span>${label}</span>`;
+            list.appendChild(row);
+            return row;
+        });
+        const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+        function log(message) {
+            const line = document.createElement("div");
+            line.textContent = `${new Date().toLocaleTimeString()}  ${message}`;
+            feed.appendChild(line);
+            feed.scrollTop = feed.scrollHeight;
+        }
+        async function runStep(index, message, action) {
+            rows[index].className = "active";
+            document.getElementById("phase").textContent = `Step ${index + 1}`;
+            document.getElementById("counter").textContent = `${index} / ${steps.length}`;
+            log(message);
+            await pause(650);
+            const result = await action();
+            rows[index].className = "done";
+            document.getElementById("counter").textContent = `${index + 1} / ${steps.length}`;
+            await pause(450);
+            return result;
+        }
+        runButton.addEventListener("click", async () => {
+            runButton.disabled = true;
+            feed.replaceChildren();
+            rows.forEach(row => { row.className = ""; });
+            document.getElementById("counter").textContent = `0 / ${steps.length}`;
+            document.getElementById("overall").textContent = "Running";
+            document.getElementById("phase").textContent = "Starting";
+            document.getElementById("marker").className = "person";
+            const activeKey = "cybertrak-demo-active";
+            const dataKey = "cybertrak-demo-data-v1";
+            const oldActive = localStorage.getItem(activeKey);
+            const oldData = localStorage.getItem(dataKey);
+            try {
+                // Keep the walkthrough isolated from any existing demo content.
+                localStorage.removeItem(dataKey);
+                localStorage.setItem(activeKey, "true");
+                const invitationResult = await runStep(0, "Loading sample invites and accepting one.", async () => {
+                    const result = await apiRequest("/api/event-invitations");
+                    const invite = result.invitations[0];
+                    if (!invite) throw new Error("No sample invitation was found.");
+                    await apiRequest(`/api/event-invitations/${invite.invitationId}/respond`, { method: "POST", body: { decision: "accept" } });
+                    return invite;
+                });
+                if (!invitationResult.eventId) throw new Error("Accepting the invitation did not return its event.");
+                const event = await runStep(1, "Creating a meetup with a venue and radius.", () => apiRequest("/api/events", {
+                    method: "POST", body: { eventName: "Playback Meetup", eventDate: "2026-12-03", eventTime: "18:00", radiusMeters: 250, location: { name: "Campus Center", latitude: 34.3668, longitude: -89.5192 } }
+                }));
+                const eventId = event.eventId;
+                document.getElementById("event-name").textContent = "Playback Meetup";
+                const friends = await apiRequest("/api/friends");
+                const incoming = friends.friends.find(friend => friend.direction === "incoming" && friend.status === "pending");
+                await runStep(2, "Accepting the pending friend request.", () => apiRequest(`/api/friends/${incoming.friendshipId}/respond`, { method: "POST", body: { decision: "accept" } }));
+                document.getElementById("member-state").textContent = "Friend accepted";
+                await runStep(3, "Sending an event invitation to SamDemo.", () => apiRequest(`/api/events/${eventId}/invitations`, { method: "POST", body: { usernameOrEmail: "samdemo" } }));
+                await runStep(4, "Posting a chat message and confirming it appears.", async () => {
+                    await apiRequest(`/api/events/${eventId}/messages`, { method: "POST", body: { text: "Meet at the north entrance." } });
+                    const result = await apiRequest(`/api/events/${eventId}/messages`);
+                    if (!result.messages.some(message => message.text === "Meet at the north entrance.")) throw new Error("Chat message did not appear.");
+                    return result;
+                });
+                document.getElementById("chat-state").textContent = "Message delivered";
+                let poll;
+                await runStep(5, "Creating a poll and recording a vote.", async () => {
+                    await apiRequest(`/api/events/${eventId}/polls`, { method: "POST", body: { question: "Which entrance?", options: ["North", "South"] } });
+                    poll = (await apiRequest(`/api/events/${eventId}/polls`)).polls[0];
+                    await apiRequest(`/api/events/${eventId}/polls/${poll.pollId}/vote`, { method: "POST", body: { optionId: poll.options[0].optionId } });
+                    return poll;
+                });
+                await runStep(6, "Turning on location sharing for this event.", () => apiRequest(`/api/events/${eventId}/location-sharing`, { method: "PUT", body: { enabled: true } }));
+                document.getElementById("marker").classList.add("moving");
+                document.getElementById("map-caption").textContent = "Sharing enabled · member location is moving toward the venue.";
+                await runStep(7, "Publishing coordinates and loading the member marker.", async () => {
+                    await apiRequest(`/api/events/${eventId}/location`, { method: "PUT", body: { latitude: 34.3668, longitude: -89.5192, accuracyMeters: 8 } });
+                    const result = await apiRequest(`/api/events/${eventId}/locations`);
+                    if (!result.locations.length) throw new Error("The shared location was not returned.");
+                    return result;
+                });
+                document.getElementById("marker").classList.remove("moving");
+                document.getElementById("marker").classList.add("at-venue");
+                document.getElementById("map-caption").textContent = "Latest shared position received · marker reached the venue.";
+                await runStep(8, "Sending an SOS and checking for its alert.", async () => {
+                    await apiRequest(`/api/events/${eventId}/sos`, { method: "POST" });
+                    const result = await apiRequest("/api/notifications");
+                    if (!result.notifications.some(note => note.eventId === eventId && note.type === "sos")) throw new Error("SOS alert did not appear.");
+                    return result;
+                });
+                document.getElementById("sos-state").textContent = "SOS sent · 2 notified";
+                const alert = (await apiRequest("/api/notifications")).notifications.find(note => note.eventId === eventId && note.type === "sos");
+                await runStep(9, "Marking the SOS notification as read.", () => apiRequest(`/api/notifications/${alert.notificationId}/read`, { method: "PUT" }));
+                await runStep(10, "Saving profile notification and appearance preferences.", () => apiRequest("/api/profile", { method: "PUT", body: { pushNotificationsEnabled: false, appearance: "dark" } }));
+                await runStep(11, "Removing the event and checking that it disappears.", async () => {
+                    await apiRequest(`/api/events/${eventId}`, { method: "DELETE" });
+                    const result = await apiRequest("/api/events");
+                    if (result.events.some(item => item.eventId === eventId)) throw new Error("Deleted event still appears.");
+                    return result;
+                });
+                await runStep(12, "Ending the demo session without leaving the playback page.", async () => {
+                    localStorage.removeItem(activeKey);
+                    if (localStorage.getItem(activeKey) !== null) throw new Error("Demo session did not end.");
+                });
+                document.getElementById("phase").textContent = "Complete";
+                document.getElementById("overall").textContent = "13 / 13 passed";
+                log("All journey steps completed successfully.");
+            } catch (error) {
+                document.getElementById("phase").textContent = "Failed";
+                document.getElementById("overall").textContent = "Playback failed";
+                log(`FAILED: ${error.message}`);
+            } finally {
+                if (oldActive === null) localStorage.removeItem(activeKey); else localStorage.setItem(activeKey, oldActive);
+                if (oldData === null) localStorage.removeItem(dataKey); else localStorage.setItem(dataKey, oldData);
+                runButton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

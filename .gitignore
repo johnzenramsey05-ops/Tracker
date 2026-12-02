@@ -3,3 +3,9 @@ bin/
 obj/
 packages/
 node_modules/
+# Local nested clone of this same repository; do not track it in the project.
+/Tracker/
+
+# Python cache files
+__pycache__/
+*.py[cod]

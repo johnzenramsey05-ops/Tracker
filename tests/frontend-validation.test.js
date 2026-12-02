@@ -3,8 +3,11 @@ const assert = require("node:assert/strict");
 const {
     isValidEmail,
     validatePassword,
-    validateRegistration
+    validateRegistration,
+    isAtLeast13
 } = require("../validation.js");
+
+const eligibleBirthDate = "2000-01-01";
 
 test("accepts valid addresses from common email providers", () => {
     for (const email of [
@@ -49,9 +52,10 @@ test("accepts a 12-character password with capital, number, and symbol", () => {
 
 test("accepts registration at the 12-character password boundary", () => {
     assert.deepEqual(validateRegistration({
-        userName: "alexj",
+        username: "alexj",
         firstName: "Alex",
         lastName: "Jones",
+        birthDate: eligibleBirthDate,
         email: "alex.jones+test@gmail.com",
         password: "SecurePass1!",
         confirmPassword: "SecurePass1!"
@@ -96,9 +100,10 @@ test("registration rejects a valid email when the 12-character password contains
     assert.equal(password.length, 12);
 
     const errors = validateRegistration({
-        userName: "alexj",
+        username: "alexj",
         firstName: "Alex",
         lastName: "Jones",
+        birthDate: eligibleBirthDate,
         email: "alex@yahoo.com",
         password,
         confirmPassword: password
@@ -108,9 +113,10 @@ test("registration rejects a valid email when the 12-character password contains
 
 test("registration validation rejects invalid email and mismatched passwords", () => {
     const errors = validateRegistration({
-        userName: "alexj",
+        username: "alexj",
         firstName: "Alex",
         lastName: "Jones",
+        birthDate: eligibleBirthDate,
         email: "not-an-email",
         password: "SecurePass1!",
         confirmPassword: "DifferentPass1!"
@@ -127,11 +133,18 @@ test("security regression: whitespace alone must not satisfy the symbol rule", (
     assert.ok(errors.some(error => error.includes("symbol")));
 });
 
+test("registration rejects whitespace that the backend does not accept", () => {
+    const password = "SecurePass1! xyz";
+    const errors = validatePassword(password, "Alex", "Jones");
+    assert.ok(errors.includes("Password must not contain whitespace."));
+});
+
 test("regression: registration must reject missing required names", () => {
     const errors = validateRegistration({
-        userName: "alexj",
+        username: "alexj",
         firstName: " ",
         lastName: "",
+        birthDate: eligibleBirthDate,
         email: "alex.jones@gmail.com",
         password: "SecurePass1!",
         confirmPassword: "SecurePass1!"
@@ -142,9 +155,10 @@ test("regression: registration must reject missing required names", () => {
 
 test("registration rejects a missing or whitespace-only username", () => {
     const fields = {
-        userName: "   ",
+        username: "   ",
         firstName: "Alex",
         lastName: "Jones",
+        birthDate: eligibleBirthDate,
         email: "alex.jones@gmail.com",
         password: "SecurePass1!",
         confirmPassword: "SecurePass1!"
@@ -152,6 +166,30 @@ test("registration rejects a missing or whitespace-only username", () => {
 
     assert.ok(validateRegistration(fields).some(error => error.includes("username")));
 
-    fields.userName = "alexj";
+    fields.username = "alexj";
     assert.deepEqual(validateRegistration(fields), []);
+});
+
+test("age gate allows 13th birthday and rejects younger, future, or invalid dates", () => {
+    const today = new Date("2026-12-02T00:00:00Z");
+    assert.equal(isAtLeast13("2013-12-02", today), true);
+    assert.equal(isAtLeast13("2013-12-03", today), false);
+    assert.equal(isAtLeast13("2027-01-01", today), false);
+    assert.equal(isAtLeast13("2013-02-30", today), false);
+    assert.equal(isAtLeast13("not-a-date", today), false);
+});
+
+test("registration rejects an under-13 birth date", () => {
+    const today = new Date();
+    const under13Date = `${today.getUTCFullYear() - 12}-01-01`;
+    const errors = validateRegistration({
+        username: "alexj",
+        firstName: "Alex",
+        lastName: "Jones",
+        birthDate: under13Date,
+        email: "alex@example.com",
+        password: "SecurePass1!",
+        confirmPassword: "SecurePass1!"
+    });
+    assert.ok(errors.some(error => error.includes("at least 13")));
 });

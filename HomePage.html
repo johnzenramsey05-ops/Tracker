@@ -5,89 +5,154 @@
     <meta charset="utf-8" />
     <title>My App</title>
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="style1.css">
+    <link rel="stylesheet" href="style1.css" />
     <!--Leaflet css-->
     <link rel="stylesheet"
           href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-
+    <script src="JavaScript.js" defer></script>
 </head>
 
-<body>
+<body data-require-auth="true">
     <div class="app">
 
-        <div id="popup" class="popup">
-            <div class="popup-content">
-                <h3>Would you like to share your location?</h3>
-                <button onclick="shareLocation()">Allow</button>
-                <button onclick="closePopup()">Don't allow</button>
-            </div>
-        </div>
-
-        <!--top navigation-->
         <div class="top-bar">
-            <header class="top-bar-header">
-                <h2>Cybertrak</h2>
-            </header>
-            <div class="top-buttons">
-                <div class="search-container" id="searchContainer">
-                    <button id="searchButton" type="button" onclick="openSearch()">
-                        <img src="https://img.icons8.com/ios/50/search--v1.png"
-                             alt="Search" />
-                    </button>
-
-
-                    <div id="searchBar" class="search-bar">
-                        <input type="text" id="searchInput" placeholder="Search..." />
-                        <button id="closeSearch" type="button" onclick="closeSearch()">
-                            ×
-                        </button>
-                    </div>
-                </div>
-
-                <!--notifications-->
-                <button class="notification-button" onclick="openInvitations()">
-                    ✉
+            <div class="search-wrapper">
+                <button id="searchButton"
+                        class="search-button"
+                        type="button"
+                        onclick="openSearch()"
+                        aria-label="Open Search">
+                    ⌕
                 </button>
 
-                <div class="menu-container">
-                    <button class="menu-button" onclick="toggleMenu()" type="button">
-                        ☰
-                    </button>
+                <div id="search-container" class="search-container">
+                    <input type="text"
+                           id="searchInput"
+                           placeholder="Search..." />
 
-                    <div id="menuOptions" class="menu-options">
-                        <button type="button" onclick="goToCreateEvent()"> Create Event</button>
-                        <button type="button" onclick="joinEvent()"> Join Event</button>
-                        <button type="button" onclick="addFriends()"> Add Friends</button>
-                    </div>
+                    <button class="close-search"
+                            type="button"
+                            onclick="closeSearch()"
+                            aria-label="Close Search">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <div class="menu-container">
+                <button class="menu-button"
+                        type="button"
+                        onclick="toggleMenu()">
+                    ☰
+                </button>
+
+                <div id="menuOptions" class="menu-options">
+                    <button type="button" onclick="document.getElementById('createEventForm').scrollIntoView({behavior:'smooth'})">Create Event</button>
+                    <button type="button" onclick="document.getElementById('invitationsPanel').scrollIntoView({behavior:'smooth'})">Join Event</button>
+                    <button type="button" onclick="document.getElementById('friendsPanel').scrollIntoView({behavior:'smooth'})">Add Friends</button>
                 </div>
             </div>
 
         </div>
-        
-        <div class="event-section">
-            <div class="event-header">
-                <h2>My Events</h2>
-                <button class="create-event-button" onclick="goToCreateEvent()">+</button>
-            </div>
 
-            <div id="eventsList">
-                <!--events will appear here-->
-            </div>
-        </div>
 
-        <!--map-->
-        <main>
-            <div id="map"></div>
-            <p id="locationMessage" role="status" aria-live="polite"></p>
+        <main class="map-page">
+            <div id="map" role="region" aria-label="Map showing current locations for the selected event"></div>
         </main>
+        <p id="eventBoundaryLabel" role="status" aria-live="polite">Select an event to view its venue walking boundary.</p>
+
+        <section class="backend-panel" aria-label="Event tools">
+            <p id="demoNotice" role="status" hidden>Offline demo: changes are saved only in this browser and are not sent to MariaDB.</p>
+            <p id="backendStatus" role="status" aria-live="polite"></p>
+            <button id="refreshBackendData" type="button">Refresh events</button>
+
+            <details>
+                <summary>Create an event</summary>
+                <form id="createEventForm">
+                    <label>Event name <input id="eventName" maxlength="100" required></label>
+                    <label>Description <input id="eventDescription" maxlength="255"></label>
+                    <label>Date <input id="eventDate" type="date" required></label>
+                    <label>Time <input id="eventTime" type="time" required></label>
+                    <label>Duration (hours) <input id="eventDurationHours" type="number" min="0.5" max="72" step="0.5" value="3" required></label>
+                    <label>Boundary radius (meters) <input id="eventRadius" type="number" min="1" max="100000" value="100" required></label>
+                    <fieldset>
+                        <legend>Venue (optional, needed for boundary alerts)</legend>
+                        <label>Venue name <input id="eventVenueName" maxlength="100"></label>
+                        <label>Address <input id="eventVenueAddress" maxlength="150"></label>
+                        <label>Latitude <input id="eventVenueLatitude" type="number" min="-90" max="90" step="any"></label>
+                        <label>Longitude <input id="eventVenueLongitude" type="number" min="-180" max="180" step="any"></label>
+                        <button id="chooseVenueOnMap" type="button">Choose coordinates on map</button>
+                        <p id="venuePickerStatus" role="status" aria-live="polite">Enter coordinates or choose a point on the map.</p>
+                        <small>Address lookup powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a>.</small>
+                    </fieldset>
+                    <button type="submit">Create event</button>
+                </form>
+            </details>
+
+            <h2>My events</h2>
+            <div id="eventsList" aria-live="polite"></div>
+
+            <div id="activeEventTools" hidden>
+                <h2 id="activeEventTitle">Selected event</h2>
+                <button id="deleteEventButton" type="button" hidden>Delete party</button>
+                <button id="leaveEventButton" type="button" hidden>Leave party</button>
+                <p>Each member must choose Share my location to appear on this map. You can stop sharing at any time.</p>
+                <button id="startLocationSharing" type="button">Share my location with this event</button>
+                <button id="stopLocationSharing" type="button" hidden>Stop sharing with this event</button>
+                <p id="locationMessage" role="status" aria-live="polite"></p>
+                <h3>Shared member locations</h3>
+                <ul id="memberLocations"></ul>
+
+                <form id="inviteForm">
+                    <label>Invite username or email <input id="inviteIdentity" maxlength="254" required></label>
+                    <button type="submit">Invite member</button>
+                </form>
+
+                <h3>Event messages</h3>
+                <ul id="eventMessages" aria-live="polite"></ul>
+                <form id="messageForm">
+                    <label>Message <input id="messageText" maxlength="2000" required></label>
+                    <button type="submit">Send message</button>
+                </form>
+
+                <h3>Polls</h3>
+                <div id="eventPolls"></div>
+                <form id="pollForm">
+                    <label>Question <input id="pollQuestion" maxlength="500" required></label>
+                    <label>Options (one per line) <textarea id="pollOptions" maxlength="2600" required></textarea></label>
+                    <button type="submit">Create poll</button>
+                </form>
+            </div>
+
+            <section id="invitationsPanel">
+                <h2>Event invitations</h2>
+                <ul id="eventInvitations"></ul>
+            </section>
+
+            <section id="friendsPanel">
+                <h2>Friends</h2>
+                <form id="friendForm">
+                    <label>Username <input id="friendIdentity" maxlength="254" required></label>
+                    <button type="submit">Send request</button>
+                </form>
+                <p id="friendsStatus" role="status" aria-live="polite"></p>
+                <button id="refreshFriends" type="button">Refresh friends</button>
+                <ul id="friendsList"></ul>
+            </section>
+
+            <section>
+                <h2>Notifications</h2>
+                <ul id="notificationsList"></ul>
+            </section>
+        </section>
 
         <!--Bottom Navigation-->
         <nav class="bottom-nav">
-            <a href="HomePage.html" class="nav-item">
+            <a href="HomePage.html" class="nav-item active">
                 <svg viewBox="0 0 24 24" class="nav-icon">
-                    <path d="M3 10.5 12 3l9 7.5" />
-                    <path d="M5.5 9v11h13V9" />
-                    <path d="M9 20v-6h6v6" />
+                     <path d="M3 10.5 12 319 7.5"/>
+                     <path d="M5.5 9v11h13V9" />
+                     <path d="M9 20V-6H6V6" />
                 </svg>
                 <span class="nav-label">Home</span>
             </a>
@@ -98,8 +163,8 @@
 
             <a href="Profile.html" class="nav-item">
                 <svg viewBox="0 0 24 24" class="nav-icon">
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M4 21a8 8 0 0 1 16 0" />
+                    <circle cx="12" cy="12" r="4"/>
+                     <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
                 </svg>
                 <span class="nav-label">Profile</span>
             </a>
@@ -108,9 +173,10 @@
         <div id="sosPopup" class="sos-popup">
             <div class="sos-content">
                 <h2>Emergency Assistance</h2>
-                <p>Are you sure you need emergency assistance?</p>
-                <h1 id="countdown">5</h1>
-                <button onclick="cancelSOS()">Cancel</button>
+                <p>Send an alert to the active members of the selected event. This does not contact emergency services.</p>
+                <h1 id="countdown" role="status" aria-live="polite">Ready</h1>
+                <p id="sosMessage" role="status" aria-live="polite"></p>
+                <button type="button" onclick="cancelSOS()">Close</button>
                 <button onclick="call911()">Call 911</button>
             </div>
         </div>
@@ -119,7 +185,7 @@
 
     <!--leaflet javascript-->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="JavaScript.js" defer></script>
+    
 
 </body>
 </html>

@@ -41,3 +41,11 @@ jobs:
         run: npm run test:integration
       - name: List PRD requirements awaiting implementation
         run: npm run test:prd
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install backend test dependencies
+        run: python -m pip install -r backend/test-requirements.txt
+      - name: Test location sharing API authorization and lifecycle
+        run: python -m unittest discover --start-directory tests --pattern "test_backend_*.py" --verbose
