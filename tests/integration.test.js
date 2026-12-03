@@ -199,18 +199,20 @@ test("home page displays the authenticated map, menu, and SOS controls", () => {
     assert.equal(typeof app.SOS, "function");
 });
 
-test("home, events, friends, and notifications open as separate views", () => {
+test("home, events, and friends are separate views while inbox opens over home", () => {
     const { app, elements } = createApp();
 
     app.showAppTab("friends");
     assert.equal(elements.get("homeView").hidden, true);
     assert.equal(elements.get("eventsView").hidden, true);
     assert.equal(elements.get("friendsView").hidden, false);
-    assert.equal(elements.get("notificationsView").hidden, true);
 
-    app.showAppTab("home");
+    app.showAppTab("notifications");
     assert.equal(elements.get("homeView").hidden, false);
     assert.equal(elements.get("friendsView").hidden, true);
+    assert.equal(elements.get("homeInbox").hidden, false);
+    app.toggleHomeInbox();
+    assert.equal(elements.get("homeInbox").hidden, true);
 });
 
 test("map tiles use only tile coordinates and initialization requests no location permission", () => {

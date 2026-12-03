@@ -243,6 +243,10 @@ async function initializeBackendUI() {
         bindHomeForms();
         initializeMap();
         await refreshEvents();
+        if (window.location.hash === "#sos") {
+            window.history?.replaceState?.(null, "", "HomePage.html");
+            SOS();
+        }
         await Promise.allSettled([loadInvitations(), loadFriends(), loadNotifications()]);
         startNotificationPolling();
         window.setInterval(() => {
@@ -261,20 +265,38 @@ function startNotificationPolling() {
 }
 
 function showAppTab(tabName) {
+    if (tabName === "notifications") {
+        toggleHomeInbox(true);
+        return;
+    }
     const tabs = {
         home: "homeView",
         events: "eventsView",
-        friends: "friendsView",
-        notifications: "notificationsView"
+        friends: "friendsView"
     };
     if (!Object.hasOwn(tabs, tabName)) return;
     Object.entries(tabs).forEach(([name, elementId]) => {
         const tab = document.getElementById(elementId);
         if (tab) tab.hidden = name !== tabName;
     });
+    const inbox = document.getElementById("homeInbox");
+    if (inbox) inbox.hidden = true;
     const menuOptions = document.getElementById("menuOptions");
     if (menuOptions) menuOptions.style.display = "none";
     if (typeof window.scrollTo === "function") window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function toggleHomeInbox(forceOpen) {
+    const inbox = document.getElementById("homeInbox");
+    if (!inbox) return;
+    const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : inbox.hidden;
+    showAppTab("home");
+    inbox.hidden = !shouldOpen;
+    if (!inbox.hidden) {
+        loadInvitations();
+        loadFriends();
+        loadNotifications();
+    }
 }
 
 function bindHomeForms() {
@@ -694,7 +716,9 @@ async function loadEventLocations(eventId) {
             } else {
                 upsertEventMemberMarker(location);
             }
-            const state = location.connectionStatus === "active" ? "sharing live" : "last seen recently";
+        const state = location.connectionStatus === "active"
+            ? "sharing live"
+            : `last updated ${locationAgeText(location.recordedAt)} ago`;
             const item = document.createElement("li");
             const button = document.createElement("button");
             const swatch = document.createElement("span");
@@ -829,8 +853,21 @@ function upsertEventMemberMarker(location) {
     memberMarker.setOpacity(location.connectionStatus === "active" ? 1 : 0.55);
     const popup = document.createElement("span");
     const label = location.userId === currentUserId ? "You" : location.username;
-    popup.textContent = `${label} · ${location.connectionStatus === "active" ? "Sharing live" : "Last seen recently"}`;
+    popup.textContent = `${label} · ${location.connectionStatus === "active" ? "Sharing live" : `Last updated ${locationAgeText(location.recordedAt)} ago`}`;
     memberMarker.bindPopup(popup);
+}
+
+function locationAgeText(recordedAt) {
+    if (!recordedAt) return "an unknown time";
+    const normalized = String(recordedAt).replace(" ", "T");
+    const timestamp = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(normalized) ? normalized : `${normalized}Z`);
+    if (!Number.isFinite(timestamp)) return "an unknown time";
+    const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+    if (seconds < 60) return `${seconds} seconds`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+    const hours = Math.floor(minutes / 60);
+    return `${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
 async function loadInvitations() {
@@ -851,6 +888,7 @@ async function loadInvitations() {
                             method: "POST", body: { decision }
                         });
                         await loadInvitations();
+                        setInboxStatus(decision === "accept" ? "Invitation accepted." : "Invitation declined.");
                         if (decision === "accept") await refreshEvents(invite.eventId);
                     } catch (error) { setBackendStatus(error.message); }
                 });
@@ -865,33 +903,28 @@ async function loadFriends() {
     try {
         const result = await apiRequest("/api/friends");
         const list = document.getElementById("friendsList");
-        if (!list) return;
-        list.replaceChildren();
-        for (const friend of result.friends || []) {
+        const inboxList = document.getElementById("inboxFriendRequests");
+        const friends = result.friends || [];
+        if (list) list.replaceChildren();
+        if (inboxList) inboxList.replaceChildren();
+        for (const friend of friends) {
             const description = friend.status === "accepted"
                 ? `${friend.username} · Friend`
                 : `${friend.username} · request ${friend.direction}`;
-            const item = appendTextItem(list, description + " ");
+            const item = list ? appendTextItem(list, description + " ") : null;
             if (friend.status === "pending" && friend.direction === "incoming") {
-                for (const decision of ["accept", "decline"]) {
-                    const button = document.createElement("button");
-                    button.type = "button";
-                    button.textContent = decision === "accept" ? "Accept" : "Decline";
-                    button.addEventListener("click", async () => {
-                        item.querySelectorAll("button").forEach(action => { action.disabled = true; });
-                        setFriendsStatus(decision === "accept" ? "Accepting request..." : "Declining request...");
-                        try {
-                            await apiRequest(`/api/friends/${friend.friendshipId}/respond`, { method: "POST", body: { decision } });
-                            await loadFriends();
-                            setFriendsStatus(decision === "accept" ? "Friend request accepted." : "Request declined.");
-                        } catch (error) {
-                            button.disabled = false;
-                            setFriendsStatus(error.message);
-                        }
-                    });
-                    item.appendChild(button);
+                if (item) {
+                    for (const decision of ["accept", "decline"]) {
+                        addFriendDecisionButton(item, friend, decision, false);
+                    }
                 }
-            } else {
+                if (inboxList) {
+                    const inboxItem = appendTextItem(inboxList, `${friend.username} sent you a friend request. `);
+                    for (const decision of ["accept", "decline"]) {
+                        addFriendDecisionButton(inboxItem, friend, decision, true);
+                    }
+                }
+            } else if (item) {
                 const remove = document.createElement("button");
                 remove.type = "button";
                 remove.textContent = "Remove";
@@ -904,8 +937,43 @@ async function loadFriends() {
                 item.appendChild(remove);
             }
         }
-        if (!(result.friends || []).length) appendTextItem(list, "No friends or requests yet.");
-    } catch (error) { setBackendStatus(error.message); }
+        if (list && !friends.length) appendTextItem(list, "No friends or requests yet.");
+        if (inboxList && !friends.some(friend => friend.status === "pending" && friend.direction === "incoming")) {
+            appendTextItem(inboxList, "No pending friend requests.");
+        }
+    } catch (error) {
+        setFriendsStatus(error.message);
+        setInboxStatus(error.message);
+    }
+}
+
+function addFriendDecisionButton(item, friend, decision, inInbox) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = decision === "accept" ? "Accept" : "Decline";
+    button.addEventListener("click", async () => {
+        item.querySelectorAll("button").forEach(action => { action.disabled = true; });
+        const message = decision === "accept" ? "Accepting friend request..." : "Declining friend request...";
+        if (inInbox) setInboxStatus(message);
+        else setFriendsStatus(message);
+        try {
+            await apiRequest(`/api/friends/${friend.friendshipId}/respond`, { method: "POST", body: { decision } });
+            await loadFriends();
+            const result = decision === "accept" ? "Friend request accepted." : "Request declined.";
+            if (inInbox) setInboxStatus(result);
+            else setFriendsStatus(result);
+        } catch (error) {
+            button.disabled = false;
+            if (inInbox) setInboxStatus(error.message);
+            else setFriendsStatus(error.message);
+        }
+    });
+    item.appendChild(button);
+}
+
+function setInboxStatus(message) {
+    const status = document.getElementById("inboxStatus");
+    if (status) status.textContent = message;
 }
 
 function setFriendsStatus(message) {
@@ -970,13 +1038,13 @@ async function loadNotifications() {
                     try {
                         await apiRequest(`/api/notifications/${notification.notificationId}/read`, { method: "PUT", body: {} });
                         await loadNotifications();
-                    } catch (error) { setBackendStatus(error.message); }
+                    } catch (error) { setInboxStatus(error.message); }
                 });
                 item.appendChild(button);
             }
         }
         if (!(result.notifications || []).length) appendTextItem(list, "No notifications.");
-    } catch (error) { setBackendStatus(error.message); }
+    } catch (error) { setInboxStatus(error.message); }
 }
 
 async function initializeProfilePreferences() {

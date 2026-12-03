@@ -114,7 +114,7 @@ class MemoryCursor:
                     age_seconds = (
                         datetime.now(timezone.utc).replace(tzinfo=None) - location["recordedAt"]
                     ).total_seconds()
-                    if age_seconds > 60 and (not params or params[0] == self.database.event_id):
+                    if age_seconds > 300 and (not params or params[0] == self.database.event_id):
                         self.database.current_location = None
                 return
             event_id = params[0]
@@ -281,7 +281,7 @@ class LocationSharingAPITests(unittest.TestCase):
             "latitude": 40.015,
             "longitude": -105.27,
             "accuracyMeters": 12,
-            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=15),
+            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=90),
         }
 
         response = self.app.get("/api/events/7/locations")
@@ -290,9 +290,9 @@ class LocationSharingAPITests(unittest.TestCase):
         self.assertEqual(location["connectionStatus"], "inactive")
         self.assertEqual(location["latitude"], 40.015)
 
-    def test_location_connection_status_changes_at_ten_second_threshold(self):
+    def test_location_connection_status_changes_at_45_second_threshold(self):
         self.database.sharing_enabled = True
-        for age_seconds, expected_status in ((9, "active"), (11, "inactive")):
+        for age_seconds, expected_status in ((44, "active"), (46, "inactive")):
             with self.subTest(age_seconds=age_seconds):
                 self.database.current_location = {
                     "latitude": 40.0,
@@ -314,7 +314,7 @@ class LocationSharingAPITests(unittest.TestCase):
             "latitude": 40.015,
             "longitude": -105.27,
             "accuracyMeters": 12,
-            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=75),
+            "recordedAt": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=305),
         }
 
         response = self.app.get("/api/events/7/locations")

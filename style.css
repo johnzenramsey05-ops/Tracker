@@ -76,12 +76,60 @@ input:focus {
 }
 .app {
     width: 100%;
-    max-width: 1500px;
+    max-width: 430px;
     min-height: 100vh;
     margin: auto;
-    padding: 24px 40px 120px;
+    padding: 30px 25px;
     background-color: var(--bg-color);
     color: var(--text-color);
+}
+.home-screen .app {
+    position: relative;
+    max-width: 1500px;
+    padding: 24px 40px 120px;
+}
+.home-inbox {
+    position: absolute;
+    z-index: 1100;
+    top: 110px;
+    right: 40px;
+    width: min(460px, calc(100vw - 32px));
+    max-height: calc(100vh - 150px);
+    overflow-y: auto;
+    padding: 20px;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--card-bg-color);
+    color: var(--text-color);
+    box-shadow: 0 12px 36px rgb(0 0 0 / 35%);
+}
+.home-inbox section {
+    margin: 16px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
+.inbox-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.inbox-heading h2 {
+    margin: 0;
+    text-align: left;
+}
+.home-inbox .inbox-close {
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--hover-color);
+    color: var(--text-color);
+    font-size: 1.5rem;
+}
+.home-inbox ul {
+    padding-left: 18px;
 }
 
 /*buttons*/
@@ -426,7 +474,7 @@ button {
 
 /*mobile*/
 @media (max-width: 430px) {
-    .app {
+    .home-screen .app {
         padding: 16px 14px 110px;
     }
     .top-bar {
@@ -448,6 +496,14 @@ button {
     }
     .backend-panel {
         padding: 16px;
+    }
+    .home-inbox {
+        position: fixed;
+        top: 78px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+        max-height: calc(100vh - 96px);
     }
     #map {
         height: 420px;
@@ -540,6 +596,100 @@ button {
     overflow: hidden;
     white-space: nowrap;
     clip-path: inset(50%);
+}
+
+/* Home layout based on the shared desktop mockup. */
+.home-events-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.28fr);
+    gap: 22px;
+    align-items: stretch;
+}
+.home-events-column { min-width: 0; }
+.home-quick-actions {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-self: start;
+    min-height: 260px;
+    margin-top: 44px;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    background: var(--bg-color);
+}
+.home-quick-actions button {
+    min-height: 58px;
+    margin: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font-size: clamp(1rem, 1.5vw, 1.35rem);
+    font-weight: 700;
+    text-align: left;
+}
+
+/* Wide profile settings cards match the reference while retaining a usable mobile view. */
+.profile-screen .app {
+    max-width: 1800px;
+    padding: 30px 28px 130px;
+}
+.profile-screen .profile-header { text-align: center; }
+.profile-screen .profile-header h1 { margin-bottom: 8px; }
+.profile-screen .profile-content {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0;
+    padding: 20px 0;
+}
+.profile-screen .profile-content > .settings-card,
+.profile-screen .profile-content > .profile-link {
+    min-width: 0;
+    min-height: 440px;
+    margin: 0;
+    padding: 22px 16px;
+    border-radius: 16px;
+}
+.profile-screen .profile-content > * + * { margin-left: -1px; }
+.profile-screen .profile-content h2 {
+    min-height: 2.4em;
+    margin: 0 0 18px;
+    font-size: clamp(1.05rem, 1.4vw, 1.45rem);
+    line-height: 1.15;
+}
+.profile-screen .profile-card { padding: 12px 0; }
+.profile-screen .profile-card .profile-pic {
+    width: 72px;
+    height: 72px;
+}
+.profile-screen .profile-edit-details { margin-top: 18px; }
+.profile-screen .profile-edit-details summary { cursor: pointer; }
+.profile-screen .settings-row { padding: 14px 0; }
+.profile-screen .bottom-nav { max-width: 500px; }
+
+@media (max-width: 1100px) {
+    .profile-screen .profile-content {
+        grid-template-columns: repeat(3, minmax(220px, 1fr));
+        gap: 12px;
+    }
+    .profile-screen .profile-content > * + * { margin-left: 0; }
+    .profile-screen .profile-content > .settings-card,
+    .profile-screen .profile-content > .profile-link { min-height: 360px; }
+}
+@media (max-width: 700px) {
+    .home-events-actions { grid-template-columns: 1fr; }
+    .home-quick-actions {
+        min-height: 0;
+        margin-top: 4px;
+        padding: 10px 16px;
+    }
+    .home-quick-actions button { min-height: 46px; }
+    .profile-screen .app { padding: 24px 16px 120px; }
+    .profile-screen .profile-content { grid-template-columns: 1fr; }
+    .profile-screen .profile-content > .settings-card,
+    .profile-screen .profile-content > .profile-link { min-height: 0; }
+    .profile-screen .profile-content h2 { min-height: 0; }
 }
 
 .backend-panel form,
