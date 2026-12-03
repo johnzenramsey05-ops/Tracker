@@ -1,10 +1,107 @@
-﻿<!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Policy | CyberTrak</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style1.css">
 </head>
 <body>
+    <div class="app">
+        <header class="top-bar">
+            <a class="brand-title" href="HomePage.html">CyberTrak</a>
+            <a href="Profile.html">Back to Profile</a>
+        </header>
+        <main class="info-page">
+            <h1>Privacy Policy</h1>
+            <p class="page-updated">Draft for project review · Updated December 2, 2026</p>
+            <div class="page-notice" role="note">
+                This is a description of the current project, not legal advice or a guarantee of
+                production practices. Confirm the deployment, service providers, contact details,
+                and legal requirements before publishing this policy.
+            </div>
 
+            <h2>About this policy</h2>
+            <p>CyberTrak is a location-sharing project for groups coordinating temporary events.
+                This policy describes information the current app asks for or handles when you use
+                its account, event, messaging, and optional location-sharing features.</p>
+
+            <h2>Information the app handles</h2>
+            <ul>
+                <li><strong>Account details:</strong> first and last name, email address, username,
+                    and a password hash. The app checks your birth date during registration to
+                    enforce its minimum age, then discards the date instead of saving it.</li>
+                <li><strong>Profile preferences:</strong> appearance and the push-notification
+                    preference, if changed.</li>
+                <li><strong>Group activity:</strong> event details and venue coordinates,
+                    invitations, event membership, friend requests, notifications, messages, poll
+                    responses, and in-app SOS alert records.</li>
+                <li><strong>Optional location sharing:</strong> if you enable sharing for an active
+                    event and grant browser permission, the app receives your coordinates and
+                    reported accuracy. It keeps only the latest fix per event rather than a route
+                    history. Active event members can see shared fixes. Stopping sharing deletes
+                    that event's saved fix; old fixes are excluded from active views and are
+                    cleaned up during location requests after the retention threshold.</li>
+                <li><strong>Service and security data:</strong> session and password-reset token
+                    hashes, account creation time, and temporary login-rate-limit records needed
+                    to operate and protect the service.</li>
+            </ul>
+
+            <h2>How information is used and shared</h2>
+            <p>Account information is used to sign in and show your profile. Event and group
+                information supports invitations, membership, messages, polls, notifications, and
+                SOS alerts. Your location is used only for event sharing you turn on; it is
+                available to active members of that event while sharing is enabled.</p>
+            <p>The current app uses OpenStreetMap map tiles. If you request venue address lookup,
+                the address is sent to Geoapify for geocoding. Password-reset emails use Resend when
+                that service is configured. These providers receive information needed for their
+                respective request and have their own privacy terms. The project deployment may
+                also use a hosting and database provider; verify the active providers before
+                release.</p>
+            <p>The app does not currently have a push-notification delivery service. Its
+                notification preference can be saved, but that does not mean push notifications
+                are being sent. An in-app SOS alert does not contact emergency services and does
+                not include GPS coordinates.</p>
+
+            <h2>Retention and security</h2>
+            <p>Temporary location fixes are stored as the latest event-specific position and are
+                removed when you stop sharing or leave an event. The server excludes stale fixes
+                from active location views and cleans up older fixes during location requests;
+                cleanup is not guaranteed to run immediately if there is no further activity.
+                Other account and group records remain in the database until removed by the
+                service operator or its configured retention process. The project does not
+                currently offer an in-app account deletion or data-export tool.</p>
+            <p>Passwords are hashed with Argon2id, and session/reset tokens are stored as hashes.
+                These measures reduce risk but cannot guarantee that information is always secure.
+                Use a unique password and do not share your event invitations with people you do
+                not trust.</p>
+
+            <h2>Age and parental consent</h2>
+            <p>Registration currently requires a self-reported age of at least 13. The app does not
+                collect or store the birth date after checking it, and it does not provide a
+                parental-consent workflow. A parent or guardian cannot use this page to grant
+                consent on a child's behalf. See <a href="ParentalConsent.html">Parental Consent</a>.</p>
+
+            <h2>Your choices and requests</h2>
+            <p>You can choose whether to share location separately for each event, stop sharing
+                at any time, and manage the browser's location permission in its site settings.
+                See <a href="LocationPermissions.html">Location Permissions</a> and
+                <a href="ManageConsent.html">Manage Consent</a>. To ask about account information,
+                correction, or deletion, contact the project team through the channel provided
+                for this project; a support address has not been configured in the app.</p>
+
+            <h2>Changes and contact</h2>
+            <p>This draft should be updated when the app or its service providers change. For
+                questions, use the project team's course or team communication channel. See
+                <a href="HelpSupport.html">Help &amp; Support</a>.</p>
+
+            <nav class="info-links" aria-label="Related pages">
+                <a href="AboutUs.html">About Us</a>
+                <a href="ManagePersonalData.html">Manage Personal Data</a>
+                <a href="Profile.html">Profile</a>
+            </nav>
+        </main>
+    </div>
 </body>
 </html>

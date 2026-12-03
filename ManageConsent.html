@@ -1,10 +1,62 @@
-﻿<!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Manage Consent | CyberTrak</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style1.css">
 </head>
 <body>
+    <div class="app">
+        <header class="top-bar">
+            <a class="brand-title" href="HomePage.html">CyberTrak</a>
+            <a href="Profile.html">Back to Profile</a>
+        </header>
+        <main class="info-page">
+            <h1>Manage Consent &amp; Preferences</h1>
+            <p class="page-lead">Review the choices available in this version of CyberTrak.
+                This page does not change or record your preferences.</p>
 
+            <section class="info-card">
+                <h2>Event location sharing</h2>
+                <p>Location sharing is optional and is enabled separately inside each active event.
+                    To withdraw permission for an event, open it and choose
+                    <strong>Stop sharing with this event</strong>. The app then disables sharing
+                    and deletes your saved location fix for that event.</p>
+                <a href="LocationPermissions.html">Review location permissions</a>
+            </section>
+
+            <section class="info-card">
+                <h2>Browser location access</h2>
+                <p>The browser's device-location permission is separate from event sharing. Change
+                    that permission in your browser or device settings. This page cannot change
+                    browser settings for you.</p>
+            </section>
+
+            <section class="info-card">
+                <h2>Notification preference</h2>
+                <p>The Profile page has a push-notification preference that can be saved. Push
+                    delivery is not configured in the current app, so enabling that preference
+                    does not turn on a working push-notification service.</p>
+                <a href="Profile.html">Open Profile preferences</a>
+            </section>
+
+            <section class="info-card">
+                <h2>Consent history and parental consent</h2>
+                <p>The current app does not provide a central consent history, consent receipt, or
+                    guardian-consent workflow. Registration requires a self-reported age of at
+                    least 13. If you are under 13, do not register; a guardian cannot grant an
+                    exception through this app.</p>
+                <a href="ParentalConsent.html">Read the parental-consent information</a>
+            </section>
+
+            <nav class="info-links" aria-label="Related pages">
+                <a href="PrivacyPolicy.html">Privacy Policy</a>
+                <a href="ManagePersonalData.html">Manage Personal Data</a>
+                <a href="HelpSupport.html">Help &amp; Support</a>
+            </nav>
+        </main>
+    </div>
 </body>
 </html>

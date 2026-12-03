@@ -1,4 +1,51 @@
 ﻿/*Settings Card*/
+.info-page {
+    max-width: 860px;
+    margin: 0 auto;
+    line-height: 1.65;
+}
+.info-page h1 {
+    margin: 10px 0 8px;
+}
+.info-page h2 {
+    margin: 0 0 10px;
+    text-align: left;
+}
+.page-lead,
+.page-updated {
+    color: var(--secondary-text-color);
+    text-align: center;
+}
+.page-notice,
+.info-card {
+    background-color: var(--card-bg-color);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin: 18px 0;
+}
+.page-notice {
+    border-left: 5px solid #FC8E88;
+}
+.info-card p:last-child,
+.info-card ul:last-child,
+.info-card ol:last-child {
+    margin-bottom: 0;
+}
+.info-page a {
+    color: var(--text-color);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+.info-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    justify-content: center;
+    padding: 18px 0;
+}
+
 .settings-card {
     background-color: var(--card-bg-color);
     color: var(--text-color);

@@ -1,10 +1,65 @@
-﻿<!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Location Permissions | CyberTrak</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style1.css">
 </head>
 <body>
+    <div class="app">
+        <header class="top-bar">
+            <a class="brand-title" href="HomePage.html">CyberTrak</a>
+            <a href="Profile.html">Back to Profile</a>
+        </header>
+        <main class="info-page">
+            <h1>Location Permissions</h1>
+            <p class="page-lead">CyberTrak uses location only when you choose to share it with an
+                active event group.</p>
 
+            <section class="info-card">
+                <h2>Two separate controls</h2>
+                <ol>
+                    <li><strong>Event sharing:</strong> Open an event and choose
+                        <strong>Share my location with this event</strong>. This is an opt-in for
+                        that event. Choose <strong>Stop sharing with this event</strong> to turn it
+                        off and remove the saved fix.</li>
+                    <li><strong>Browser permission:</strong> Your browser separately asks whether
+                        CyberTrak may access your device location. Allowing browser access does not
+                        itself share your location with an event; you must also enable event
+                        sharing.</li>
+                </ol>
+            </section>
+
+            <section class="info-card">
+                <h2>Change your browser permission</h2>
+                <p>Use your browser's site information or privacy settings to allow or block
+                    location for this site. The exact steps vary by browser and device. Blocking
+                    access in the browser prevents new location readings; also turn off sharing
+                    in the event to clear its current saved fix.</p>
+                <p>On a phone, you may also be able to restrict location access for the browser
+                    app in the device's system settings.</p>
+            </section>
+
+            <section class="info-card">
+                <h2>What gets shared and for how long?</h2>
+                <p>When sharing is enabled, CyberTrak receives your coordinates and the accuracy
+                    reported by your device. Active members of the same active event can see the
+                    latest fix. The app stores the latest fix per event, not a route history.
+                    Stopping sharing or leaving the event removes that fix. Stale fixes are not
+                    treated as current and are cleaned up during location requests.</p>
+                <p>Location access can be unavailable or imprecise, and browser settings may differ.
+                    Do not rely on CyberTrak as an emergency service or as a substitute for
+                    contacting emergency responders.</p>
+            </section>
+
+            <nav class="info-links" aria-label="Related pages">
+                <a href="HomePage.html">Go to Events</a>
+                <a href="ManageConsent.html">Manage Consent</a>
+                <a href="PrivacyPolicy.html">Privacy Policy</a>
+            </nav>
+        </main>
+    </div>
 </body>
 </html>

@@ -1,10 +1,73 @@
-﻿<!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Manage Personal Data | CyberTrak</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style1.css">
 </head>
 <body>
+    <div class="app">
+        <header class="top-bar">
+            <a class="brand-title" href="HomePage.html">CyberTrak</a>
+            <a href="Profile.html">Back to Profile</a>
+        </header>
+        <main class="info-page">
+            <h1>Manage Personal Data</h1>
+            <p class="page-lead">Understand what the current project stores and what controls are
+                available today.</p>
 
+            <div class="page-notice" role="note">
+                Important: CyberTrak does not currently provide self-service data export or account
+                deletion. This page describes the data; it does not submit a request or delete
+                anything.
+            </div>
+
+            <section class="info-card">
+                <h2>Data associated with your account</h2>
+                <ul>
+                    <li>Name, email, and username.</li>
+                    <li>A one-way password hash; the original password is not stored.</li>
+                    <li>Appearance and notification preferences, if saved.</li>
+                    <li>Events, event membership and invitations, friend requests, notifications,
+                        messages, polls and votes, and in-app SOS alert records associated with you.</li>
+                    <li>Event venue details and coordinates you or another event creator entered.</li>
+                    <li>Your latest location fix and reported accuracy for an event only while you
+                        have opted in to location sharing.</li>
+                </ul>
+                <p>Your birth date is checked during sign-up to enforce the minimum age requirement
+                    and is discarded rather than saved.</p>
+            </section>
+
+            <section class="info-card">
+                <h2>Controls available in the app</h2>
+                <ul>
+                    <li>Update your name from the <a href="Profile.html">Profile</a> page.</li>
+                    <li>Change your password using the account's password controls.</li>
+                    <li>Stop sharing your location from the event where sharing is enabled. This
+                        deletes your saved location fix for that event.</li>
+                    <li>Leave an event or remove a friend using the relevant event or friends
+                        controls.</li>
+                </ul>
+            </section>
+
+            <section class="info-card">
+                <h2>Access, correction, or deletion requests</h2>
+                <p>There is no in-app export or account-deletion request workflow yet. To ask the
+                    project team about access, correction, or deletion, use the course or team
+                    communication channel provided for this project. Include your account email
+                    only when needed to identify the request, and never send your password.</p>
+                <p>Requests must be handled by the project operator; submitting this page does not
+                    automatically change or remove database records.</p>
+            </section>
+
+            <nav class="info-links" aria-label="Related pages">
+                <a href="PrivacyPolicy.html">Privacy Policy</a>
+                <a href="LocationPermissions.html">Location Permissions</a>
+                <a href="HelpSupport.html">Help &amp; Support</a>
+            </nav>
+        </main>
+    </div>
 </body>
 </html>
