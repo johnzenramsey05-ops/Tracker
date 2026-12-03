@@ -9,7 +9,7 @@
     <script src="JavaScript.js" defer></script>
 </head>
 
-<body data-require-auth="true">
+<body class="profile-screen" data-require-auth="true">
 
     <div class="app">
         <header class="profile-header">
@@ -22,7 +22,8 @@
         <main class="profile-content">
 
             <!--profile information-->
-            <div class="profile-link">
+            <section class="profile-link settings-card">
+                <h2>Display Name</h2>
                 <section class="profile-card">
 
                     <img 
@@ -38,15 +39,16 @@
                     <span class="profile-arrow">&rsaquo;</span>
                    
                 </section>
-            </div>
-
-            <form id="profileForm" class="settings-card">
-                <h2>Profile details</h2>
-                <label>First name <input id="profileFirstName" maxlength="50" required></label>
-                <label>Last name <input id="profileLastName" maxlength="50" required></label>
-                <button type="submit">Save profile</button>
-                <p id="profileStatus" role="status" aria-live="polite"></p>
-            </form>
+                <details class="profile-edit-details">
+                    <summary>Edit profile details</summary>
+                    <form id="profileForm">
+                        <label>First name <input id="profileFirstName" maxlength="50" required></label>
+                        <label>Last name <input id="profileLastName" maxlength="50" required></label>
+                        <button type="submit">Save profile</button>
+                        <p id="profileStatus" role="status" aria-live="polite"></p>
+                    </form>
+                </details>
+            </section>
             
             <!--privacy & security-->
             <section class="settings-card">
@@ -255,9 +257,29 @@
         </main>
 
             <!--bottom navigation-->
-            <nav class="bottom-nav">
-                <a href="HomePage.html">⌂<span>Home</span></a>
-                <a href="Profile.html">♙<span>Profile</span></a>
+            <nav class="bottom-nav" aria-label="Main navigation">
+                <a href="HomePage.html" class="nav-item">
+                    <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true">
+                        <path d="M3 10.5 12 3l9 7.5" />
+                        <path d="M5.5 9v11h13V9" />
+                        <path d="M9 20v-6h6v6" />
+                    </svg>
+                    <span class="nav-label">Home</span>
+                </a>
+
+                <button class="sos-button" type="button"
+                        onclick="window.location.href='HomePage.html#sos'"
+                        aria-label="Send SOS from the home screen">
+                    <span class="sos-text">SOS</span>
+                </button>
+
+                <a href="Profile.html" class="nav-item active" aria-current="page">
+                    <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+                    </svg>
+                    <span class="nav-label">Profile</span>
+                </a>
             </nav>
 
         </div>

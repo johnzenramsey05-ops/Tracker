@@ -12,7 +12,7 @@
     <script src="JavaScript.js" defer></script>
 </head>
 
-<body data-require-auth="true">
+<body class="home-screen" data-require-auth="true">
     <div class="app">
 
         <div class="top-bar">
@@ -42,7 +42,7 @@
             </div>
 
             <button class="header-icon-button" type="button"
-                    onclick="showAppTab('notifications')"
+                    onclick="toggleHomeInbox()"
                     aria-label="View notifications">✉</button>
 
             <div class="menu-container">
@@ -53,23 +53,49 @@
                 </button>
 
                 <div id="menuOptions" class="menu-options">
-                    <button type="button" onclick="showAppTab('events')">Events &amp; invitations</button>
+                    <button type="button" onclick="showAppTab('events')">Manage events</button>
                     <button type="button" onclick="showAppTab('friends')">Friends</button>
-                    <button type="button" onclick="showAppTab('notifications')">Notifications</button>
+                    <button type="button" onclick="toggleHomeInbox(true)">Inbox</button>
                 </div>
             </div>
             </div>
 
         </div>
 
-        <section id="homeView" class="backend-panel app-view" aria-label="Home">
-            <div class="events-heading">
-                <h2>My Events</h2>
-                <button class="add-event-button" type="button"
-                        onclick="showAppTab('events'); document.getElementById('createEventDetails').open = true"
-                        aria-label="Create an event">+</button>
+        <aside id="homeInbox" class="home-inbox" aria-label="Notifications and requests" hidden>
+            <div class="inbox-heading">
+                <h2>Inbox</h2>
+                <button type="button" class="inbox-close" onclick="toggleHomeInbox(false)" aria-label="Close inbox">×</button>
             </div>
-            <div id="eventsList" aria-live="polite"></div>
+            <p id="inboxStatus" role="status" aria-live="polite"></p>
+            <section>
+                <h3>Event invitations</h3>
+                <ul id="eventInvitations"></ul>
+            </section>
+            <section>
+                <h3>Friend requests</h3>
+                <ul id="inboxFriendRequests"></ul>
+            </section>
+            <section>
+                <h3>Notifications</h3>
+                <ul id="notificationsList"></ul>
+            </section>
+        </aside>
+
+        <section id="homeView" class="backend-panel app-view" aria-label="Home">
+            <div class="home-events-actions">
+                <div class="home-events-column">
+                    <div class="events-heading">
+                        <h2>My Events</h2>
+                    </div>
+                    <div id="eventsList" aria-live="polite"></div>
+                </div>
+                <aside class="home-quick-actions" aria-label="Quick actions">
+                    <button type="button" onclick="showAppTab('events'); document.getElementById('createEventDetails').open = true">Create Event</button>
+                    <button type="button" onclick="toggleHomeInbox(true)">Join Event</button>
+                    <button type="button" onclick="showAppTab('friends')">Add Friends</button>
+                </aside>
+            </div>
 
             <main class="map-page">
                 <div id="map" role="region" aria-label="Map showing current locations for the selected event"></div>
@@ -137,11 +163,6 @@
                 </form>
             </div>
 
-            <section id="invitationsPanel">
-                <h2>Event invitations</h2>
-                <ul id="eventInvitations"></ul>
-            </section>
-
         </section>
 
         <section id="friendsView" class="backend-panel app-view" aria-label="Friends" hidden>
@@ -156,13 +177,6 @@
                 <ul id="friendsList"></ul>
             </section>
 
-        </section>
-
-        <section id="notificationsView" class="backend-panel app-view" aria-label="Notifications" hidden>
-            <section id="notificationsPanel">
-                <h2>Notifications</h2>
-                <ul id="notificationsList"></ul>
-            </section>
         </section>
 
         <!--Bottom Navigation-->

@@ -25,8 +25,8 @@ from backend.database.connection import connect_db
 from backend.validation import is_valid_email, validate_password, validate_registration
 
 MAX_REQUEST_BYTES = 16 * 1024
-LOCATION_INACTIVE_AFTER_SECONDS = 10
-LOCATION_RETENTION_SECONDS = 60
+LOCATION_INACTIVE_AFTER_SECONDS = 45
+LOCATION_RETENTION_SECONDS = 300
 PASSWORD_RESET_TOKEN_MINUTES = 30
 LOGIN_FAILURE_LIMIT = 5
 LOGIN_IP_FAILURE_LIMIT = 50
