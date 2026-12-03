@@ -20,6 +20,7 @@ class LifecycleCursor:
 
     def execute(self, query, params=()):
         sql = " ".join(query.split()).lower()
+        self.database.executed_statements.append((query, params))
         self.one, self.rows = None, []
         self.lastrowid = 0
 
@@ -166,6 +167,7 @@ class LifecycleDatabase:
         self.created_location = None
         self.created_event = None
         self.created_members = []
+        self.executed_statements = []
         self.csrf = {1: "host-csrf", 2: "invitee-csrf", 3: "outsider-csrf"}
         self.sessions = {
             digest_token("host-session"): 1,
@@ -306,6 +308,30 @@ class EventLifecycleTests(unittest.TestCase):
         self.assertEqual(self.database.created_event[6].isoformat(), "2026-12-04T00:00:00")
         self.assertEqual(self.database.created_event[7], 350)
         self.assertEqual(self.database.created_members, [(8, 1)])
+
+    def test_event_creation_binds_sql_like_names_as_data(self):
+        event_name = "Meetup'); DROP TABLE users; --"
+        response = self.client_for(1).post(
+            "/api/events",
+            json={
+                "eventName": event_name,
+                "eventDate": "2026-12-03",
+                "eventTime": "18:00",
+            },
+            headers=self.csrf_for(1),
+        )
+
+        self.assertEqual(response.status_code, 201)
+        event_insert = next(
+            (query, params)
+            for query, params in self.database.executed_statements
+            if query.lstrip().lower().startswith("insert into events")
+        )
+        query, parameters = event_insert
+        self.assertIn("%s", query)
+        self.assertIn(event_name, parameters)
+        self.assertNotIn(event_name, query)
+        self.assertEqual(self.database.created_event[2], event_name)
 
     def test_event_creation_geocodes_address_when_coordinates_are_not_provided(self):
         with patch("backend.app.geocode_address", return_value={

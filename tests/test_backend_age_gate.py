@@ -2,9 +2,11 @@
 
 import unittest
 from datetime import date
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from postgres_stub import *  # noqa: F403
+
+from argon2 import PasswordHasher  # noqa: E402
 
 from backend.app import create_app
 from backend.validation import is_at_least_13, validate_registration
@@ -51,6 +53,36 @@ class AgeGateTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("at least 13", " ".join(response.get_json()["errors"]))
         connect_db.assert_not_called()
+
+    def test_registration_stores_argon2_hash_and_discards_birth_date(self):
+        cursor = MagicMock()
+        cursor.fetchone.return_value = (42,)
+        connection = MagicMock()
+        connection.cursor.return_value = cursor
+        password = "SafeExample9!"
+        payload = {
+            "firstName": "Alex",
+            "lastName": "Jones",
+            "birthDate": "2000-01-01",
+            "email": "alex@example.com",
+            "username": "alexj",
+            "password": password,
+        }
+
+        with patch("backend.app.connect_db", return_value=connection):
+            response = self.client.post("/api/users/register", json=payload)
+
+        self.assertEqual(response.status_code, 201)
+        query, parameters = cursor.execute.call_args.args
+        password_hash = parameters[4]
+        self.assertIn("VALUES (%s, %s, %s, %s, %s)", query)
+        self.assertNotEqual(password_hash, password)
+        self.assertTrue(password_hash.startswith("$argon2id$"))
+        self.assertTrue(PasswordHasher().verify(password_hash, password))
+        self.assertNotIn("2000-01-01", query)
+        self.assertNotIn("2000-01-01", parameters)
+        self.assertNotIn("passwordHash", response.get_json())
+        connection.commit.assert_called_once()
 
 
 if __name__ == "__main__":

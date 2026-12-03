@@ -7,7 +7,5 @@ test.todo("displayed locations meet the 15-foot accuracy requirement under norma
 test.todo("reconnection resumes location updates within five seconds");
 test.todo("live SOS delivery reaches every active event member within five seconds");
 test.todo("an event supports 50 concurrent members without breaching alert and location targets");
-test.todo("registration stores only password hashes and authenticated APIs enforce authorization");
 test.todo("transport uses TLS 1.2 or newer and tokens are short-lived and securely stored");
-test.todo("database operations use parameterized queries and reject unsafe input");
 test.todo("map loads within two seconds and normal-operation availability meets 99 percent");

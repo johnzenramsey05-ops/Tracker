@@ -10,6 +10,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: cybertrak_test
+          POSTGRES_USER: cybertrak_test
+          POSTGRES_PASSWORD: cybertrak_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cybertrak_test -d cybertrak_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -29,6 +43,7 @@ jobs:
           node --check tests/frontend-validation.test.js
           node --check tests/integration.test.js
           node --check tests/prd-requirements.test.js
+          node --check tests/system-flow.test.js
       - name: Lint JavaScript
         run: npm run lint:js
       - name: Lint CSS
@@ -39,6 +54,8 @@ jobs:
         run: npm run test:validation
       - name: Run page integration tests
         run: npm run test:integration
+      - name: Run offline system-flow test
+        run: node --test --test-reporter=spec tests/system-flow.test.js
       - name: List PRD requirements awaiting implementation
         run: npm run test:prd
       - name: Set up Python
@@ -47,5 +64,12 @@ jobs:
           python-version: "3.12"
       - name: Install backend test dependencies
         run: python -m pip install -r backend/test-requirements.txt
-      - name: Test location sharing API authorization and lifecycle
+      - name: Run backend API tests
         run: python -m unittest discover --start-directory tests --pattern "test_backend_*.py" --verbose
+      - name: Initialize CI PostgreSQL schema
+        run: docker exec -i "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U cybertrak_test -d cybertrak_test < databases/schema.sql
+      - name: Test configured PostgreSQL schema
+        env:
+          DATABASE_URL: postgresql://cybertrak_test:cybertrak_test_password@localhost:5432/cybertrak_test
+          RUN_DB_INTEGRATION: "1"
+        run: python -m unittest discover --start-directory tests --pattern "test_backend_database_integration.py" --verbose
