@@ -49,6 +49,7 @@ FRONTEND_FILES = frozenset({
     "LoginPage.html",
     "ManageConsent.html",
     "ManagePersonalData.html",
+    "ParentalConsent.html",
     "PrivacyPolicy.html",
     "Profile.html",
     "ResetPassword.html",

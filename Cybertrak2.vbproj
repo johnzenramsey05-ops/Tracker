@@ -105,6 +105,7 @@
     <Content Include="LoginPage.html" />
     <Content Include="ManageConsent.html" />
     <Content Include="ManagePersonalData.html" />
+    <Content Include="ParentalConsent.html" />
     <Content Include="PrivacyPolicy.html" />
     <Content Include="Profile.html" />
     <Content Include="style.css" />

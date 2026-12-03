@@ -439,3 +439,18 @@ test("profile controls expose fields supported by the profile API", () => {
     assert.match(frontendScript, /apiRequest\("\/api\/profile"/);
     assert.match(frontendScript, /apiRequest\("\/api\/profile", \{ method: "PUT"/);
 });
+
+test("profile consent links are distinct and the preference page loads the saved theme", () => {
+    const profile = loadPage("Profile.html");
+    const preferences = loadPage("ManageConsent.html");
+    const styles = fs.readFileSync(path.join(repositoryRoot, "style.css"), "utf8");
+
+    assert.equal((profile.match(/href=["']ManageConsent\.html["']/g) || []).length, 1);
+    assert.equal((profile.match(/href=["']ParentalConsent\.html["']/g) || []).length, 1);
+    assert.match(profile, /Manage Consent &amp; Preferences/);
+    assert.match(profile, /Parental Consent Information/);
+    assert.match(preferences, /href=["']style\.css["']/);
+    assert.match(preferences, /href=["']style1\.css["']/);
+    assert.match(frontendScript, /applyAppearance\(savedMode\)/);
+    assert.match(styles, /\[data-theme="dark"\]/);
+});
