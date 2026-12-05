@@ -1,4 +1,4 @@
-# Checks email, password, and account-form validation cases.
+// Checks email, password, and account-form validation cases.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
