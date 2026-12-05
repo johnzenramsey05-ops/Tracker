@@ -1,3 +1,4 @@
+# Runs an end-to-end style flow through the app using mocked services.
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { createApp } = require("./app-fixture");

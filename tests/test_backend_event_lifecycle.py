@@ -1,4 +1,5 @@
 """Two-account regression tests for event invitations, access, and deletion."""
+# Checks event creation, invitations, membership, geocoding, and deletion behavior.
 
 import sys
 import types

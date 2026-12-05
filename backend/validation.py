@@ -14,6 +14,7 @@ USERNAME = re.compile(r"^[A-Za-z0-9_.-]{3,50}$")
 REGISTRATION_FIELDS = {"firstName", "lastName", "birthDate", "email", "username", "password"}
 
 
+# Validates a birth date and checks the minimum account age.
 def is_at_least_13(birth_date, today=None):
     """Check a date-only birth date without relying on the server's local timezone."""
     if not isinstance(birth_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", birth_date):
@@ -30,6 +31,7 @@ def is_at_least_13(birth_date, today=None):
     return age >= 13
 
 
+# Checks password length, character classes, whitespace, and name-based rules.
 def validate_password(password, first_name="", last_name=""):
     """Return password policy errors, including names the password must avoid."""
     if not isinstance(password, str):
@@ -55,6 +57,7 @@ def validate_password(password, first_name="", last_name=""):
     return errors
 
 
+# Validates email syntax and domain labels without sending mail.
 def is_valid_email(email):
     if not isinstance(email, str) or len(email) > 254 or email.strip() != email:
         return False
@@ -77,6 +80,7 @@ def is_valid_email(email):
     return bool(TOP_LEVEL_DOMAIN.fullmatch(labels[-1]))
 
 
+# Validates registration fields and returns normalized database values.
 def validate_registration(data):
     """Return (errors, values); values are safe normalized DB fields."""
     if not isinstance(data, dict) or set(data) != REGISTRATION_FIELDS:

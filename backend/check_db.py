@@ -7,6 +7,7 @@ import psycopg
 from backend.database.connection import connect_db
 
 
+# Runs the database connection check and prints a safe diagnostic result.
 def main():
     connection = None
     cursor = None

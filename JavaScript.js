@@ -1,4 +1,5 @@
 /* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing, enterDemoMode */
+// Client-side controller for authentication, offline demo data, event tools, maps, and profile preferences.
 let sessionCsrfToken = "";
 const DEMO_ACTIVE_KEY = "cybertrak-demo-active";
 const DEMO_DATA_KEY = "cybertrak-demo-data-v1";
@@ -69,6 +70,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// Sends an authenticated JSON request and turns failed HTTP responses into readable errors.
 async function apiRequest(path, options = {}) {
     if (localStorage.getItem(DEMO_ACTIVE_KEY) === "true") {
         return demoApiRequest(path, options);
@@ -94,6 +96,7 @@ async function apiRequest(path, options = {}) {
     return result;
 }
 
+// Builds the sample records used when the app runs without a backend connection.
 function demoSeed() {
     return {
         profile: { userId: 1, firstName: "Alex", lastName: "Demo", email: "alex@example.test", username: "alexdemo", phase: "Demo", pushNotificationsEnabled: true, appearance: "system" },
@@ -107,6 +110,7 @@ function demoSeed() {
     };
 }
 
+// Loads saved offline demo state, falling back to fresh sample data if storage is invalid.
 function readDemoData() {
     try {
         const saved = localStorage.getItem(DEMO_DATA_KEY);
@@ -115,16 +119,19 @@ function readDemoData() {
     return demoSeed();
 }
 
+// Persists demo changes in this browser's local storage.
 function writeDemoData(data) {
     localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(data));
 }
 
+// Starts the browser-only demo and opens the home screen.
 function enterDemoMode() {
     if (!localStorage.getItem(DEMO_DATA_KEY)) writeDemoData(demoSeed());
     localStorage.setItem(DEMO_ACTIVE_KEY, "true");
     window.location.href = "HomePage.html";
 }
 
+// Imitates API routes against local demo data so the UI can be explored offline.
 async function demoApiRequest(path, options = {}) {
     const data = readDemoData();
     const method = options.method || "GET";
@@ -225,11 +232,13 @@ async function demoApiRequest(path, options = {}) {
     throw new Error("That action is not available in the offline demo.");
 }
 
+// Shows a user-facing status message for backend actions.
 function setBackendStatus(message) {
     const status = document.getElementById("backendStatus");
     if (status) status.textContent = message;
 }
 
+// Adds text-only content to a list without interpreting it as HTML.
 function appendTextItem(list, text) {
     const item = document.createElement("li");
     item.textContent = text;
@@ -237,6 +246,7 @@ function appendTextItem(list, text) {
     return item;
 }
 
+// Loads the signed-in user's data and prepares the app's interactive views.
 async function initializeBackendUI() {
     const homePage = document.getElementById("eventsList");
     if (homePage) {
@@ -260,10 +270,12 @@ async function initializeBackendUI() {
     }
 }
 
+// Periodically refreshes notifications while the authenticated app is open.
 function startNotificationPolling() {
     return window.setInterval(loadNotifications, 3000);
 }
 
+// Switches between the home, events, friends, and related app views.
 function showAppTab(tabName) {
     if (tabName === "notifications") {
         toggleHomeInbox(true);
@@ -286,6 +298,7 @@ function showAppTab(tabName) {
     if (typeof window.scrollTo === "function") window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+// Opens or closes the home-screen inbox popover.
 function toggleHomeInbox(forceOpen) {
     const inbox = document.getElementById("homeInbox");
     if (!inbox) return;
@@ -299,6 +312,7 @@ function toggleHomeInbox(forceOpen) {
     }
 }
 
+// Connects forms and buttons to their backend request handlers.
 function bindHomeForms() {
     const addressInput = document.getElementById("eventVenueAddress");
     addressInput?.addEventListener("input", () => {
@@ -510,6 +524,7 @@ function bindHomeForms() {
     document.getElementById("leaveEventButton")?.addEventListener("click", leaveSelectedEvent);
 }
 
+// Leaves the selected event and removes it from the visible event list.
 async function leaveSelectedEvent() {
     if (!selectedEventId || selectedEvent?.role === "host") return;
     const leavingEventId = selectedEventId;
@@ -529,6 +544,7 @@ async function leaveSelectedEvent() {
     }
 }
 
+// Refreshes the event list from the backend.
 async function refreshEvents(selectEventId = null) {
     try {
         const result = await apiRequest("/api/events");
@@ -577,6 +593,7 @@ async function refreshEvents(selectEventId = null) {
     }
 }
 
+// Sets the active event and refreshes its map and event tools.
 function selectEvent(event) {
     if (selectedMapEventId !== event.eventId) {
         clearEventMemberMarkers();
@@ -600,6 +617,7 @@ function selectEvent(event) {
     loadPolls(event.eventId);
 }
 
+// Keeps location-sharing controls aligned with the current sharing state.
 function updateLocationSharingButtons(enabled) {
     const start = document.getElementById("startLocationSharing");
     const stop = document.getElementById("stopLocationSharing");
@@ -607,6 +625,7 @@ function updateLocationSharingButtons(enabled) {
     if (stop) stop.hidden = !enabled;
 }
 
+// Gets a single browser geolocation reading as a promise.
 function browserPosition() {
     return new Promise((resolve, reject) => {
         if (window.isSecureContext === false) {
@@ -619,6 +638,8 @@ function browserPosition() {
     });
 }
 
+// Opts into sharing the current location with the selected event.
+// Obtains location consent and begins sharing the user's position with one event.
 async function shareEventLocation(eventId) {
     try {
         const position = await browserPosition();
@@ -635,6 +656,7 @@ async function shareEventLocation(eventId) {
     }
 }
 
+// Starts and maintains opted-in location sharing for the selected event.
 function startLocationWatch() {
     if (!navigator.geolocation || locationWatchId !== null) return;
     locationWatchId = navigator.geolocation.watchPosition(position => {
@@ -656,6 +678,7 @@ function startLocationWatch() {
     }, 8000);
 }
 
+// Sends a validated browser position to the backend for the active event.
 async function publishPosition(position) {
     if (sendingLocation || !position?.coords) return;
     sendingLocation = true;
@@ -674,6 +697,8 @@ async function publishPosition(position) {
     }
 }
 
+// Opts out of event location sharing and stops local tracking.
+// Turns off server-side sharing and stops the matching browser location watch.
 async function stopEventLocationSharing(eventId) {
     try {
         await apiRequest(`/api/events/${eventId}/location-sharing`, { method: "PUT", body: { enabled: false } });
@@ -688,6 +713,7 @@ async function stopEventLocationSharing(eventId) {
     }
 }
 
+// Stops the browser watch and heartbeat associated with an event.
 function stopLocalLocationTracking(eventId) {
     locationSharingEventIds.delete(eventId);
     if (!locationSharingEventIds.size) {
@@ -700,6 +726,8 @@ function stopLocalLocationTracking(eventId) {
     }
 }
 
+// Fetches and renders locations shared by active event members.
+// Retrieves current member positions and refreshes their map markers.
 async function loadEventLocations(eventId) {
     try {
         const result = await apiRequest(`/api/events/${eventId}/locations`);
@@ -758,6 +786,7 @@ async function loadEventLocations(eventId) {
     }
 }
 
+// Removes the prior event venue marker and walking-radius overlay.
 function clearEventVenueLayers() {
     if (eventVenueMarker) map?.removeLayer(eventVenueMarker);
     if (eventRadiusCircle) map?.removeLayer(eventRadiusCircle);
@@ -765,6 +794,7 @@ function clearEventVenueLayers() {
     eventRadiusCircle = null;
 }
 
+// Draws the selected event venue and its walking-distance radius on the map.
 function drawEventVenueBoundary(event) {
     clearEventVenueLayers();
     const label = document.getElementById("eventBoundaryLabel");
@@ -807,11 +837,13 @@ function drawEventVenueBoundary(event) {
     }
 }
 
+// Removes member markers before rendering a refreshed location set.
 function clearEventMemberMarkers() {
     for (const memberMarker of eventMemberMarkers.values()) map?.removeLayer(memberMarker);
     eventMemberMarkers.clear();
 }
 
+// Assigns a consistent marker color to each event member.
 function memberColorFor(userId) {
     const key = String(userId);
     if (!eventMemberColors.has(key)) {
@@ -821,6 +853,7 @@ function memberColorFor(userId) {
     return eventMemberColors.get(key);
 }
 
+// Moves the map view to the selected member's last shared position.
 function focusEventMember(location) {
     if (!map) return;
     const point = [location.latitude, location.longitude];
@@ -832,6 +865,7 @@ function focusEventMember(location) {
     memberMarker?.openPopup?.();
 }
 
+// Creates or updates the selected member's map marker.
 function upsertEventMemberMarker(location) {
     initializeMap();
     if (!map || typeof L === "undefined") return;
@@ -857,6 +891,7 @@ function upsertEventMemberMarker(location) {
     memberMarker.bindPopup(popup);
 }
 
+// Formats the age of a location reading for the interface.
 function locationAgeText(recordedAt) {
     if (!recordedAt) return "an unknown time";
     const normalized = String(recordedAt).replace(" ", "T");
@@ -870,6 +905,7 @@ function locationAgeText(recordedAt) {
     return `${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
+// Loads pending event invitations for the signed-in user.
 async function loadInvitations() {
     try {
         const result = await apiRequest("/api/event-invitations");
@@ -899,6 +935,7 @@ async function loadInvitations() {
     } catch (error) { setBackendStatus(error.message); }
 }
 
+// Loads friend relationships and pending requests.
 async function loadFriends() {
     try {
         const result = await apiRequest("/api/friends");
@@ -947,6 +984,7 @@ async function loadFriends() {
     }
 }
 
+// Adds accept or decline controls for an incoming friend request.
 function addFriendDecisionButton(item, friend, decision, inInbox) {
     const button = document.createElement("button");
     button.type = "button";
@@ -971,16 +1009,19 @@ function addFriendDecisionButton(item, friend, decision, inInbox) {
     item.appendChild(button);
 }
 
+// Displays status text inside the home inbox.
 function setInboxStatus(message) {
     const status = document.getElementById("inboxStatus");
     if (status) status.textContent = message;
 }
 
+// Displays status text in the friends view.
 function setFriendsStatus(message) {
     const status = document.getElementById("friendsStatus");
     if (status) status.textContent = message;
 }
 
+// Fetches and displays messages for an event the user has selected.
 async function loadMessages(eventId) {
     try {
         const result = await apiRequest(`/api/events/${eventId}/messages`);
@@ -991,6 +1032,7 @@ async function loadMessages(eventId) {
     } catch (error) { setBackendStatus(error.message); }
 }
 
+// Fetches event polls and renders their options and vote controls.
 async function loadPolls(eventId) {
     try {
         const result = await apiRequest(`/api/events/${eventId}/polls`);
@@ -1022,6 +1064,7 @@ async function loadPolls(eventId) {
     } catch (error) { setBackendStatus(error.message); }
 }
 
+// Fetches notifications and updates their read state in the inbox.
 async function loadNotifications() {
     try {
         const result = await apiRequest("/api/notifications?limit=20");
@@ -1047,6 +1090,7 @@ async function loadNotifications() {
     } catch (error) { setInboxStatus(error.message); }
 }
 
+// Loads the profile's notification and appearance preferences.
 async function initializeProfilePreferences() {
     try {
         const result = await apiRequest("/api/profile");
@@ -1076,6 +1120,8 @@ async function initializeProfilePreferences() {
     }
 }
 
+// Saves changes to the signed-in user's profile.
+// Saves the requested profile changes through the authenticated API.
 async function saveProfile(changes) {
     try {
         await apiRequest("/api/profile", { method: "PUT", body: changes });
@@ -1087,6 +1133,7 @@ async function saveProfile(changes) {
     }
 }
 //check login info
+// Submits account credentials and handles the authenticated session response.
 async function login() {
     const identity = document.getElementById("usernameOrEmail").value.trim();
     const password = document.getElementById("password").value;
@@ -1126,16 +1173,20 @@ async function login() {
         button.disabled = false;
     }
 }
+// Navigates from login to the password-reset request page.
 function forgotPassword() {
     window.location.href = "ForgotPassword.html";
 }
+// Navigates to the password-change form.
 function changePassword() {
     window.location.href = "ChangePassword.html";
 }
 //from login page to create account page
+// Navigates to the account creation page.
 function goToCreateAccount() {
     window.location.href = "CreateAccount.html";
 }
+// Validates and submits the new-account form.
 async function createAccount() {
     const userName = document.getElementById("userName").value;
     const firstName = document.getElementById("firstName").value;
@@ -1198,10 +1249,12 @@ async function createAccount() {
         submitButton.disabled = false;
     }
 }
+// Navigates to the login page.
 function goToLogin() {
     window.location.href = "LoginPage.html";
 }
 
+// Reveals the home-screen search field.
 function openSearch() {
     document.getElementById("searchButton").style.display = "none";
 
@@ -1210,6 +1263,7 @@ function openSearch() {
 
     document.getElementById("searchInput").focus();
 }
+// Hides the home-screen search field.
 function closeSearch() {
 
     document.getElementById("search-container").style.display = "none";
@@ -1218,11 +1272,13 @@ function closeSearch() {
     document.getElementById("searchButton").style.display = "flex";
 }
 //the menu button toggles the menu options to show or hide
+// Opens or closes the home-screen navigation menu.
 function toggleMenu() {
     const menuOptions = document.getElementById("menuOptions");
     menuOptions.style.display = menuOptions.style.display === "block" ? "none" : "block";
 }
 //sos button
+// Opens the confirmation flow for sending an SOS to active event members.
 function SOS() {
     const popup = document.getElementById("sosPopup");
     popup.style.display = "flex";
@@ -1233,6 +1289,7 @@ function SOS() {
     if (sosMessage) sosMessage.textContent = "";
     return sendEventSOS();
 }
+// Submits an SOS alert for the currently selected event.
 async function sendEventSOS() {
     const message = document.getElementById("sosMessage");
     const status = document.getElementById("countdown");
@@ -1251,14 +1308,18 @@ async function sendEventSOS() {
     }
 }
 // Close the result popup; an alert already sent cannot be recalled.
+// Cancels an SOS before it is submitted.
 function cancelSOS() {
     document.getElementById("sosPopup").style.display = "none";
 }
 //call 911
+// Starts a phone call to emergency services when the user chooses that action.
 function call911() {
     window.location.href = "tel:911";
 }
 // Request a one-time password reset link without revealing whether an account exists.
+// Requests a password-reset email without revealing whether an account exists.
+// Requests a password-reset email without revealing whether the account exists.
 async function sendResetEmail() {
     const email = document.getElementById("resetEmail").value.trim();
     const message = document.getElementById("resetMessage");
@@ -1289,6 +1350,8 @@ async function sendResetEmail() {
     }
 }
 
+// Submits a new password together with the one-time reset token.
+// Submits a new password with the one-time reset token.
 async function completePasswordReset() {
     const message = document.getElementById("resetPasswordMessage");
     const form = document.getElementById("resetPasswordForm");
@@ -1334,6 +1397,7 @@ const appearanceOptions = document.querySelectorAll(
     'input[name="appearance"]'
 );
 
+// Applies the selected appearance preference to the page.
 function applyAppearance(mode) {
     const root = document.documentElement;
 
@@ -1354,6 +1418,7 @@ function applyAppearance(mode) {
     }
 }
 
+// Re-evaluates automatic theme selection when system preferences change.
 function updateAutoTheme() {
     const hour = new Date().getHours();
 
@@ -1414,6 +1479,7 @@ document.addEventListener("visibilitychange", () => {
     }
 });
 
+// Ends the current authenticated or demo session.
 async function logout(event) {
     if (event) {
         event.preventDefault();
@@ -1462,6 +1528,7 @@ async function logout(event) {
 // Initialize Leaflet without requesting GPS. A location permission prompt only
 // appears after a member chooses to share their location.
 let map;
+// Creates the Leaflet map and its base layers.
 function initializeMap() {
     const mapElement = document.getElementById("map");
     if (!mapElement || map || typeof L === "undefined") return;
@@ -1472,6 +1539,7 @@ function initializeMap() {
     if (typeof map.on === "function") map.on("click", setVenueCoordinatesFromMap);
 }
 
+// Uses a map click to fill the event venue coordinates.
 function setVenueCoordinatesFromMap(event) {
     if (!venuePickerActive || !event?.latlng) return;
     document.getElementById("eventVenueLatitude").value = event.latlng.lat.toFixed(6);
@@ -1482,6 +1550,7 @@ function setVenueCoordinatesFromMap(event) {
 }
 
 //Get user location
+// Requests browser permission and retrieves the user's current location.
 function getLocation() {
     if (!navigator.geolocation) {
         document.getElementById("locationMessage").textContent =
@@ -1491,6 +1560,7 @@ function getLocation() {
     navigator.geolocation.getCurrentPosition(showPosition, locationError);
 }
 
+// Handles a successful browser geolocation response.
 function showPosition(position) {
     const coords = position && position.coords;
     const latitude = coords && coords.latitude;
@@ -1534,11 +1604,13 @@ function showPosition(position) {
     if (message) message.textContent = "Your location has been found.";
 }
 
+// Handles geolocation failures and updates the location status.
 function locationError(error) {
     console.log("Unable to get your location.");
     document.getElementById("locationMessage").textContent = locationErrorText(error);
 }
 
+// Converts browser geolocation error codes into readable messages.
 function locationErrorText(error) {
     const messages = {
         1: "Location permission was denied.",

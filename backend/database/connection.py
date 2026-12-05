@@ -11,6 +11,7 @@ ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 load_dotenv(ENV_FILE, override=False)
 
 
+# Opens PostgreSQL using DATABASE_URL or the individual PG environment variables.
 def connect_db():
     """Connect using Render's DATABASE_URL or standard PG* environment vars."""
     database_url = os.getenv("DATABASE_URL", "").strip()

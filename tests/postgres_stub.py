@@ -1,4 +1,5 @@
 """Provide lightweight PostgreSQL exception stubs when tests lack psycopg."""
+# Supplies a minimal PostgreSQL test double for isolated backend tests.
 
 import sys
 import types

@@ -1,4 +1,5 @@
 """Tests for Render DATABASE_URL and standard PostgreSQL env configuration."""
+# Checks PostgreSQL connection configuration and invalid settings.
 
 import os
 import unittest

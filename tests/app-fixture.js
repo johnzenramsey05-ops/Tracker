@@ -1,3 +1,4 @@
+# Provides a lightweight browser and DOM simulation for running the frontend scripts in Node.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");

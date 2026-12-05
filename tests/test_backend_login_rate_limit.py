@@ -1,4 +1,5 @@
 """Login throttling tests using a lightweight in-memory database fake."""
+# Checks identity and IP-based login throttling.
 
 import sys
 import types

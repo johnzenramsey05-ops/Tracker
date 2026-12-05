@@ -1,3 +1,4 @@
+# Checks interactions across frontend pages, controls, and mocked API responses.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");

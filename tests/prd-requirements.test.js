@@ -1,3 +1,4 @@
+# Checks frontend behavior against the product requirements.
 const test = require("node:test");
 
 test.todo("event creation, joining, and leaving each take no more than three steps");

@@ -1,4 +1,5 @@
 """Age-screen tests for the account-registration API."""
+# Checks age validation and that underage registrations are rejected.
 
 import unittest
 from datetime import date

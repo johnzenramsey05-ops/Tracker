@@ -1,1 +1,2 @@
+-- Example query that lists users connected to one account through the friends table.
 Select u.lname, u.fname, u.email, from users u join friends f on u.user_id = f.friend_id where f.user_id = 1 order by u.lname, u.fname desc; 
