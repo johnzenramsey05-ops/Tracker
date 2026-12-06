@@ -345,10 +345,6 @@ main {
     padding-left: 18px;
 }
 /*HAMBURGER MENU*/
-.menu-button {
-    outline: none !important;
-    box-shadow: none !important;
-}
 .menu-button:focus,
 .menu-button:active {
     border: none !important;
@@ -379,6 +375,8 @@ main {
     align-items: center;
     gap: 4px;
     cursor: pointer;
+    outline: none !important;
+    box-shadow: none !important;
 }
 .menu-options {
     display: none;
