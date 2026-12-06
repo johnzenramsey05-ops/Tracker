@@ -1101,10 +1101,11 @@ function closeSearch() {
     document.getElementById("searchButton").style.display = "flex";
 }
 //the menu button toggles the menu options to show or hide
-function toggleMenu() {
+/*function toggleMenu() {
     const menuOptions = document.getElementById("menuOptions");
     menuOptions.style.display = menuOptions.style.display === "block" ? "none" : "block";
 }
+*/
 //sos button
 function SOS() {
     const popup = document.getElementById("sosPopup");
@@ -1234,95 +1235,7 @@ Event confirmation: displaySelectedFriends, displayEventDetails,
 sendInvitations, goBackToFriends, ConfirmInvites & confirmation 
 page
 ===================================================================*/
-function displaySelectedFriends() {
-    const friendsList = document.getElementById("confirmFriendsList");
 
-    friendsList.innerHTML = "";
-
-    if (selectedFriends.length === 0) {
-        friendsList.innerHTML = "<p>No friends selected.</p>";
-    }
-    selectedFriends.forEach(friend => {
-        const friendRow = document.createElement("div");
-
-        friendRow.className = "confirm-friend-item";
-
-        friendRow.innerHTML = `
-            <div class="confirm-friend-avatar"> ${friend.name.charAt(0)}</div>
-            <span class="confirm-friend-name">${friend.name}</span>
-            <span class="confirm-check">✓</span>`;
-
-        friendsList.appendChild(friendRow);
-    });
-}
-function displayEventDetails() {
-    const eventDetails = document.getElementById("eventDetails");
-
-    //retrieve saved event
-    const eventDraft = JSON.parse(sessionStorage.getItem("eventDraft") || "{}");
-
-    //format the date
-    const eventDate = new Date(eventDraft.date + "T00:00:00");
-    const formattedDate = eventDate.toLocaleDateString("en-US", {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        year: "numeric"
-    });
-    //format the time
-    function formatTime(time) {
-        const [hour, minute] = time.split(":");
-        const date = new Date();
-        date.setHours(hour, minute);
-
-        return date.toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: "2-digit"
-        });
-    }
-    //display info
-    eventDetails.innerHTML = `
-        <h3>${eventDraft.eventName}</h3>
-        <p><strong>Date:</strong>${formattedDate}</p>
-        <p><strong>Time:</strong>${formatTime(eventDraft.startTime)}- ${formatTime(eventDraft.endTime)}</p>
-        <p><strong>Location:</strong>${eventDraft.location}</p>
-    `;
-}
-function sendInvitations() {
-    const currentEvent = JSON.parse(sessionStorage.getItem("eventDraft") || "{}");
-    if (selectedFriends.length === 0) {
-        alert("No friends selected.");
-        return;
-    }
-    //save invitation info
-    eventDraft.invitationStatus = "sent";
-    eventDraft.invitedFriends = selectedFriends;
-
-    sessionStorage.setItem("eventDraft", JSON.stringify(currentEvent));
-    //display succes message
-    document.querySelector(".confirm-content").innerHTML = `
-        <div class="confirm-success">
-            <h1> Invitations Sent!</h1>
-            <P>You have invited ${selectedFriends.length} 
-            friend(s) to your event.<p>
-            <button class="send-invites-button" onclick ="window.location.href='HomePage.html'">
-                Return Home
-            </button> 
-        </div>`;
-}
-//go back & edit friend selection
-function goBackToFriends() {
-    window.location.href = "SelectFriends.html";
-}
-
-//only run friend confirmation on the ConfirmInvites page
-if (document.getElementById("confirmFriendsList")) {
-    displaySelectedFriends();
-}
-//only display event details on the confirmation page
-if (document.getElementById("eventDetails")) {
-    displayEventDetails();
-}
 
 /*=================================================================
 Friends & menu: addFriends, joinEvent, toggleMenu    
