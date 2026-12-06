@@ -1,4 +1,4 @@
-/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing, enterDemoMode */
+/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing */
 let sessionCsrfToken = "";
 let selectedEventId = null;
 let selectedEvent = null;
