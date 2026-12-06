@@ -1,4 +1,230 @@
-﻿/*Settings Card*/
+﻿/*=========================================================================
+                            PROFILE & SETTINGS
+   profile, settings, notifications, parent/guardian,toggle, appearance
+===========================================================================*/
+/* PROFILE */
+.profile-card {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--card-bg-color);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+}
+.profile-pic {
+    width: 65px;
+    height: 65px;
+    border-radius: 50%;
+    object-fit: cover;
+    background-color: var(--border-color);
+    flex-shrink: 0;
+}
+.profile-info {
+    flex: 1;
+}
+.profile-info h2 {
+    margin: 0 0 5px;
+    font-size: 18px;
+    color: var(--text-color);
+}
+.profile-subtitle {
+    margin: 0;
+    font-size: 14px;
+}
+.profile-arrow {
+    font-size: 28px;
+    color: var(--secondary-text-color);
+}
+.profile-link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+}
+.profile-link:hover .profile-card,
+a.settings-row:hover {
+    background-color: var(--hover-color);
+}
+/* SETTINGS CARD */
+.settings-card {
+    background-color: var(--card-bg-color);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 20px 0;
+}
+.settings-card h3 {
+    font-size: 20px;
+    margin: 0 0 8px;
+    color: var(--text-color);   
+}
+.settings-subtitle {
+    font-size: 13px;
+    color: var(--secondary-text-color);
+    margin: 0 0 12px;
+    line-height: 1.5;
+}
+/* SETTINGS ROW */
+.settings-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 4px;
+    border-bottom: 1px solid var(--border-color);
+    text-decoration: none;
+    color: var(--text-color);
+    transition: background-color 0.2s;
+}
+.settings-row:last-child {
+    border-bottom: none;
+}
+.settings-row:hover {
+    background-color: var(--hover-color);
+}
+.settings-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.settings-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-color);
+    opacity: 1;
+}
+.settings-description,
+.settings-subtitle,
+.profile-subtitle,
+.profile-bio,
+.notification-row p,
+.settings-info p{
+    color: var(--secondary-text-color);
+}
+.settings-arrow, 
+.profile-arrow{
+    font-size: 28px;
+    color: var(--secondary-text-color);
+    flex-shrink: 0;
+}
+/* NOTIFICATION*/
+.notification-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+.notification-row p {
+    margin: 5px 0 0;
+    font-size: 14px;
+    color: var(--secondary-text-color);
+}
+/* PARENT / GUARDIAN */
+.settings-info p {
+    margin: 0;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+}
+
+.status-label {
+    background-color: var(--card-bg-color);
+    color: var(--text-color);
+    padding: 5px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+a.settings-row:hover {
+    background-color: var(--hover-color);
+}
+/* TOGGLE SWITCH */
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 50px;
+    height: 28px;
+    flex-shrink: 0;
+}
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.switch-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: #ccc;
+    border-radius: 28px;
+    transition: 0.3s;
+}
+.switch-slider::before {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    border-radius: 50%;
+    transition: 0.3s;
+}
+.switch input:checked + .switch-slider {
+    background-color: #a2dae0;
+}
+.switch input:checked + .switch-slider::before {
+    transform: translateX(22px);
+}
+.switch input:focus-visible + .switch-slider {
+    outline: 2px solid #333;
+    outline-offset: 3px;
+}
+/* APPERANCE OPTIONS */
+.choice-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 4px;
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+    font-size: 15px;
+}
+.choice-row:last-child {
+    border-bottom: none;
+}
+.choice-row input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #A2DAE0;
+    cursor: pointer;
+}
+.settings-row,
+.choice-row {
+    color: var(--text-color);
+    border-color: var(--border-color);
+}
+/*=========================================================================
+                                EVENTS
+          my events, create event, selects friends, confirm invite
+===========================================================================*/
+
+
+
+
+
+
+/*=========================================================================
+                            
+===========================================================================*/
+
+
+
+/* NOT ON PROFILE OR HOMEPAGE.HTML*/
+/*Settings Card*/
 .info-page {
     max-width: 860px;
     margin: 0 auto;
@@ -44,207 +270,4 @@
     gap: 12px 20px;
     justify-content: center;
     padding: 18px 0;
-}
-
-.settings-card {
-    background-color: var(--card-bg-color);
-    color: var(--text-color);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 20px;
-    margin: 20px 0;
-}
-.settings-card h3 {
-    font-size: 20px;
-    margin: 0 0 8px;
-    color: var(--text-color);   
-}
-.settings-subtitle {
-    font-size: 13px;
-    color: var(--secondary-text-color);
-    margin: 0 0 12px;
-    line-height: 1.5;
-}
-.settings-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 4px;
-    border-bottom: 1px solid var(--border-color);
-    text-decoration: none;
-    color: var(--text-color);
-    transition: background-color 0.2s;
-}
-.settings-row:last-child {
-    border-bottom: none;
-}
-.settings-row:hover {
-    background-color: var(--hover-color);
-}
-.settings-info {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-.settings-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--text-color);
-    opacity: 1;
-}
-.settings-description,
-.settings-subtitle,
-.profile-subtitle,
-.profile-bio,
-.notification-row p,
-.settings-info p{
-    color: var(--secondary-text-color);
-}
-.settings-arrow, 
-.profile-arrow{
-    font-size: 28px;
-    color: var(--secondary-text-color);
-    flex-shrink: 0;
-}
-.notification-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 15px;
-}
-.notification-row p {
-    margin: 5px 0 0;
-    font-size: 14px;
-    color: var(--secondary-text-color);
-}
-
-/* Toggle switch */
-.switch {
-    position: relative;
-    display: inline-block;
-    width: 50px;
-    height: 28px;
-    flex-shrink: 0;
-}
-.switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-.switch-slider {
-    position: absolute;
-    cursor: pointer;
-    inset: 0;
-    background-color: #ccc;
-    border-radius: 28px;
-    transition: 0.3s;
-}
-
-.switch-slider::before {
-    content: "";
-    position: absolute;
-    width: 22px;
-    height: 22px;
-    left: 3px;
-    bottom: 3px;
-    background-color: white;
-    border-radius: 50%;
-    transition: 0.3s;
-}
-
-.switch input:checked + .switch-slider {
-    background-color: #a2dae0;
-}
-.switch input:checked + .switch-slider::before {
-    transform: translateX(22px);
-}
-
-.switch input:focus-visible + .switch-slider {
-    outline: 2px solid #333;
-    outline-offset: 3px;
-}
-
-/* Appearance Options */
-.choice-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 15px 4px;
-    border-bottom: 1px solid var(--border-color);
-    cursor: pointer;
-    font-size: 15px;
-}
-.choice-row:last-child {
-    border-bottom: none;
-}
-.choice-row input[type="radio"] {
-    width: 18px;
-    height: 18px;
-    accent-color: #a2dae0;
-    cursor: pointer;
-}
-
-/* Parent / Guardian */
-.settings-info p {
-    margin: 0;
-    color: var(--secondary-text-color);
-    font-size: 13px;
-}
-.status-label {
-    background-color: var(--card-bg-color);
-    color: var(--text-color);
-    padding: 5px 10px;
-    border-radius: 12px;
-    font-size: 12px;
-    white-space: nowrap;
-}
-a.settings-row:hover {
-    background-color: var(--hover-color);
-}
-
-/* Clickable Profile Card */
-.profile-card {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    padding: 16px;
-    border-radius: 12px;
-    background: var(--card-bg-color);
-    color: var(--text-color);
-    border: 1px solid var(--border-color);
-    cursor: pointer;
-}
-.profile-pic {
-    width: 65px;
-    height: 65px;
-    border-radius: 50%;
-    object-fit: cover;
-    background-color: var(--border-color);
-    flex-shrink: 0;
-}
-.profile-info {
-    flex: 1;
-}
-.profile-info h2 {
-    margin: 0 0 5px;
-    font-size: 18px;
-    color: var(--text-color);
-}
-.profile-subtitle {
-    margin: 0;
-    font-size: 14px;
-}
-.profile-arrow {
-    font-size: 28px;
-    color: var(--secondary-text-color);
-}
-.profile-link {
-    display: block;
-    text-decoration: none;
-    color: inherit;
-}
-.profile-link:hover .profile-card,
-a.settings-row:hover {
-    background-color: var(--hover-color);
 }

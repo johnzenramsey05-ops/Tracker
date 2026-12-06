@@ -9,175 +9,100 @@
     <!--Leaflet css-->
     <link rel="stylesheet"
           href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="JavaScript.js" defer></script>
+    
 </head>
-
+<!---->
 <body class="home-screen" data-require-auth="true">
     <div class="app">
 
+        <!--top navigation-->
         <div class="top-bar">
-            <a class="brand-title" href="HomePage.html" aria-label="Cybertrak home">Cybertrak</a>
-            <div class="header-actions">
-            <div class="search-wrapper">
-                <button id="searchButton"
-                        class="search-button"
-                        type="button"
-                        onclick="openSearch()"
-                        aria-label="Open Search">
-                    ⌕
-                </button>
-
-                <div id="search-container" class="search-container">
-                    <input type="text"
-                           id="searchInput"
-                           placeholder="Search..." />
-
-                    <button class="close-search"
-                            type="button"
-                            onclick="closeSearch()"
-                            aria-label="Close Search">
-                        ✕
+            <header class="top-bar-header">
+                <h2>Cybertrak</h2>
+            </header>
+            <div class="top-buttons">
+                <div class="search-container" id="searchContainer">
+                    <button id="searchButton" type="button" onclick="openSearch()">
+                        <img src="https://img.icons8.com/ios/50/search--v1.png"
+                             alt="Search" />
                     </button>
+
+
+                    <div id="searchBar" class="search-bar">
+                        <input type="text" id="searchInput" placeholder="Search..." />
+                        <button id="closeSearch" type="button" onclick="closeSearch()">
+                            ×
+                        </button>
+                    </div>
                 </div>
-            </div>
 
-            <button class="header-icon-button" type="button"
-                    onclick="toggleHomeInbox()"
-                    aria-label="View notifications">✉</button>
-
-            <div class="menu-container">
-                <button class="menu-button"
-                        type="button"
-                        onclick="toggleMenu()">
-                    ☰
+                <!--inbox-->
+                <button class="inbox-button" type="button"
+                        onclick="toggleHomeInbox()"
+                        aria-label="View notifications">
+                    ✉
                 </button>
+                <!--inbox button shows on same page-->
+                <aside id="homeInbox" class="home-inbox" aria-label="Notifications and requests" hidden>
+                    <div class="inbox-heading">
+                        <h2>Inbox</h2>
+                        <button type="button" class="inbox-close" onclick="toggleHomeInbox(false)" aria-label="Close inbox">×</button>
+                    </div>
+                    <p id="inboxStatus" role="status" aria-live="polite"></p>
 
-                <div id="menuOptions" class="menu-options">
-                    <button type="button" onclick="showAppTab('events')">Manage events</button>
-                    <button type="button" onclick="showAppTab('friends')">Friends</button>
-                    <button type="button" onclick="toggleHomeInbox(true)">Inbox</button>
+                    <section>
+                        <h3>Event invitations</h3>
+                        <ul id="eventInvitations"></ul>
+                    </section>
+
+                    <section>
+                        <h3>Friend requests</h3>
+                        <ul id="inboxFriendRequests"></ul>
+                    </section>
+
+                    <section>
+                        <h3>Notifications</h3>
+                        <ul id="notificationsList"></ul>
+                    </section>
+                </aside>
+
+                <!--menu-->
+                <div class="menu-container">
+                    <button class="menu-button" type="button" onclick="toggleMenu()">
+                        ☰
+                    </button>
+
+                    <div id="menuOptions" class="menu-options">
+                        <button type="button" onclick="goToCreateEvent()">Manage events</button>
+                        <button type="button" onclick="goToFriends()">Friends</button>
+                        <button type="button" onclick="toggleHomeInbox(true)">Inbox</button>
+                    </div>
                 </div>
             </div>
-            </div>
-
         </div>
 
-        <aside id="homeInbox" class="home-inbox" aria-label="Notifications and requests" hidden>
-            <div class="inbox-heading">
-                <h2>Inbox</h2>
-                <button type="button" class="inbox-close" onclick="toggleHomeInbox(false)" aria-label="Close inbox">×</button>
-            </div>
-            <p id="inboxStatus" role="status" aria-live="polite"></p>
-            <section>
-                <h3>Event invitations</h3>
-                <ul id="eventInvitations"></ul>
-            </section>
-            <section>
-                <h3>Friend requests</h3>
-                <ul id="inboxFriendRequests"></ul>
-            </section>
-            <section>
-                <h3>Notifications</h3>
-                <ul id="notificationsList"></ul>
-            </section>
-        </aside>
-
-        <section id="homeView" class="backend-panel app-view" aria-label="Home">
+        <!--my events-->        
             <div class="home-events-actions">
                 <div class="home-events-column">
                     <div class="events-heading">
                         <h2>My Events</h2>
                     </div>
-                    <div id="eventsList" aria-live="polite"></div>
+                    <!--get my events to be rounded offaw-->
+                    <div id="eventsList" aria-live="polite">
+                        <!--events will appear here-->
+                    </div>
+                        
                 </div>
-                <aside class="home-quick-actions" aria-label="Quick actions">
-                    <button type="button" onclick="showAppTab('events'); document.getElementById('createEventDetails').open = true">Create Event</button>
-                    <button type="button" onclick="toggleHomeInbox(true)">Join Event</button>
-                    <button type="button" onclick="showAppTab('friends')">Add Friends</button>
-                </aside>
             </div>
 
+            <!--map-->
             <main class="map-page">
                 <div id="map" role="region" aria-label="Map showing current locations for the selected event"></div>
             </main>
             <p id="venuePickerStatus" class="map-picker-status" role="status" aria-live="polite"></p>
             <p id="eventBoundaryLabel" class="visually-hidden" role="status" aria-live="polite">Select an event to view its venue walking boundary.</p>
-        </section>
+        
 
-        <section id="eventsView" class="backend-panel app-view" aria-label="Events and invitations" hidden>
-            <h2>Events &amp; Invitations</h2>
-            <p id="demoNotice" role="status" hidden>Offline demo: changes are saved only in this browser and are not sent to MariaDB.</p>
-            <p id="backendStatus" role="status" aria-live="polite"></p>
-            <button id="refreshBackendData" type="button">Refresh events</button>
-            <details id="createEventDetails">
-                <summary>Create an event</summary>
-                <form id="createEventForm">
-                    <label>Event name <input id="eventName" maxlength="100" required></label>
-                    <label>Description <input id="eventDescription" maxlength="255"></label>
-                    <label>Date <input id="eventDate" type="date" required></label>
-                    <label>Time <input id="eventTime" type="time" required></label>
-                    <label>Duration (hours) <input id="eventDurationHours" type="number" min="0.5" max="72" step="0.5" value="3" required></label>
-                    <label>Boundary radius (meters) <input id="eventRadius" type="number" min="1" max="100000" value="100" required></label>
-                    <fieldset>
-                        <legend>Venue (optional, needed for boundary alerts)</legend>
-                        <label>Venue name <input id="eventVenueName" maxlength="100"></label>
-                        <label>Address <input id="eventVenueAddress" maxlength="150"></label>
-                        <label>Latitude <input id="eventVenueLatitude" type="number" min="-90" max="90" step="any"></label>
-                        <label>Longitude <input id="eventVenueLongitude" type="number" min="-180" max="180" step="any"></label>
-                        <button id="chooseVenueOnMap" type="button">Choose coordinates on map</button>
-                        <small>Address lookup powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a>.</small>
-                    </fieldset>
-                    <button type="submit">Create event</button>
-                </form>
-            </details>
-
-            <div id="activeEventTools" hidden>
-                <h2 id="activeEventTitle">Selected event</h2>
-                <button id="deleteEventButton" type="button" hidden>Delete party</button>
-                <button id="leaveEventButton" type="button" hidden>Leave party</button>
-                <p>Each member must choose Share my location to appear on this map. You can stop sharing at any time.</p>
-                <button id="startLocationSharing" type="button">Share my location with this event</button>
-                <button id="stopLocationSharing" type="button" hidden>Stop sharing with this event</button>
-                <p id="locationMessage" role="status" aria-live="polite"></p>
-                <h3>Shared member locations</h3>
-                <ul id="memberLocations"></ul>
-
-                <form id="inviteForm">
-                    <label>Invite username or email <input id="inviteIdentity" maxlength="254" required></label>
-                    <button type="submit">Invite member</button>
-                </form>
-
-                <h3>Event messages</h3>
-                <ul id="eventMessages" aria-live="polite"></ul>
-                <form id="messageForm">
-                    <label>Message <input id="messageText" maxlength="2000" required></label>
-                    <button type="submit">Send message</button>
-                </form>
-
-                <h3>Polls</h3>
-                <div id="eventPolls"></div>
-                <form id="pollForm">
-                    <label>Question <input id="pollQuestion" maxlength="500" required></label>
-                    <label>Options (one per line) <textarea id="pollOptions" maxlength="2600" required></textarea></label>
-                    <button type="submit">Create poll</button>
-                </form>
-            </div>
-
-        </section>
-
-        <section id="friendsView" class="backend-panel app-view" aria-label="Friends" hidden>
-            <section id="friendsPanel">
-                <h2>Friends</h2>
-                <form id="friendForm">
-                    <label>Username <input id="friendIdentity" maxlength="254" required></label>
-                    <button type="submit">Send request</button>
-                </form>
-                <p id="friendsStatus" role="status" aria-live="polite"></p>
-                <button id="refreshFriends" type="button">Refresh friends</button>
-                <ul id="friendsList"></ul>
-            </section>
-
-        </section>
 
         <!--bottom navigation-->
             <nav class="bottom-nav" aria-label="Main navigation">
@@ -204,6 +129,7 @@
                     <span class="nav-label">Profile</span>
                 </a>
             </nav>
+
         <!--sos popup-->
         <div id="sosPopup" class="sos-popup">
             <div class="sos-content">
@@ -220,7 +146,7 @@
 
     <!--leaflet javascript-->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    
+    <script src="JavaScript.js" defer></script>
 
 </body>
 </html>

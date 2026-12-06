@@ -1,7 +1,11 @@
-﻿{
+﻿/*=========================================================================
+                        GLOBAL VARIABLE & THEMES
+                        colors, light & dark mode
+===========================================================================*/
+*{
     box-sizing: border-box;
 }
-/*Light mode*/
+/* LIGHT MODE*/
 :root,
 [data-theme="light"] {
     --bg-color: #F7FAFA;
@@ -13,7 +17,7 @@
     --button-text-color: #263238;
     --hover-color: #E5F4F5;
 }
-/* Dark Mode */
+/* DARK MODE */
 [data-theme="dark"] {
     --bg-color: #25282C;
     --card-bg-color: #30343A;
@@ -24,6 +28,11 @@
     --button-text-color: #263238;
     --hover-color: #3A4148;
 }
+/*=========================================================================
+                            GLOBAL STYLES
+                    body, headings, paraprapghs, links
+===========================================================================*/
+/*BODY*/
 body {
     margin: 0;
     background-color: var(--bg-color);
@@ -32,8 +41,7 @@ body {
     min-height: 100vh;
     padding-bottom: 75px;
 }
-
-/*headings*/
+/*HEADINGS*/
 h1 {
     text-align: center;
     margin-bottom: 5px;
@@ -43,37 +51,21 @@ h2 {
     margin-top: 0;
     margin-bottom: 30px;
 }
-
-/*main content*/
-main {
-    padding: 20px;
-}
-
-/*forms*/
-label {
-    display: block;
-    margin-top: 20px;
-    margin-bottom: 6px;
-}
-input {
-    width: 100%;
-    padding: 12px;
-    font-family: 'Times New Roman',serif;
-    font-size: 16px;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background-color: var(--bg-color);
+h1, h2, h3,
+.settings-title{
     color: var(--text-color);
 }
-input:focus {
-    outline: none;
-    border: 2px solid #A2DAE0;
+/*PARAGRAPHS*/
+.settings-subtitle,
+.settings-description,
+.profile-subtitle {
+    color: var(--secondary-text-color);
 }
-
-/*required*/
-.required {
-    color: #FC8E88;
-}
+/*=========================================================================
+                                APP LAYOUT 
+                    app container, main content, map
+===========================================================================*/
+/*APP CONTAINER*/
 .app {
     width: 100%;
     max-width: 430px;
@@ -87,6 +79,227 @@ input:focus {
     position: relative;
     max-width: 1500px;
     padding: 24px 40px 120px;
+}
+/*MAIN*/
+main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    padding: 6px 16px;
+    box-sizing: border-box;
+}
+/*needed?*/
+.top-buttons {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+/*MAP*/
+#map {
+    width: 100%;
+    height: 500px;
+    border-radius: 10px;
+    overflow: hidden;
+    background-color: #F5F7F8;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.map-page {
+    max-width: 100%;
+    margin: 22px auto 0;
+    padding: 0;
+}
+.leaflet-div-icon.map-member-marker-icon {
+    background: transparent;
+    border: 0;
+}
+/*=========================================================================
+                                NAVIGATION 
+               top-bar, search, inbox, hamburger menu, bottom nav
+===========================================================================*/
+/*TOP BAR*/
+.top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 24px;
+    box-sizing: border-box;
+    position: relative;
+    z-index: 1000;
+}
+
+.top-bar .top-buttons {
+    display: flex;
+    align-items: center;        
+    justify-content: flex-end;
+    gap: 12px;
+    margin-left: auto;
+}
+.top-bar-header {
+    margin-right: auto;
+    display: flex;
+    align-items: center;
+}
+.top-bar-header h2 {
+    margin: 0;
+    font-size: 24px;
+}
+/*Search*/
+.search-container {
+    display: flex;
+    align-items: center;
+    position: relative;
+    gap: 0;
+    height: 45px;
+    width: 45px;
+    border-radius: 25px;
+    transition: all 0.3s ease;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.search-container.active {
+    width: 250px;
+    background: white;
+    border: none;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+    padding-left: 12px;
+    padding-right: 6px;
+    box-sizing: border-box;
+}
+/* Search button */
+#searchButton {
+    display: flex;
+    flex: 0 0 45px;
+    width: 45px;
+    height: 45px;
+    min-width: 45px;
+    max-width: 45px;
+    flex-shrink: 0;
+    padding: 0;
+    margin: 0;
+    border: none;
+    outline: none;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background-color: var(--button-bg-color);
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    appearance: none;
+}
+#searchButton img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+}
+/* Search input - hidden when closed */
+#searchInput {
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    padding: 0;
+    margin: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 14px;
+    box-sizing: border-box;
+    transition: width 0.3s ease, opacity 0.3s ease;
+}
+/* Expanded search */
+#searchContainer.active {
+    width: 250px;
+    height: 45px;
+    background: var(--card-bg-color);
+    border: 1px solid #DCE7E8;
+    border-radius: 25px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+    overflow: visible;
+}
+/*hide search button*/
+#searchContainer.active #searchButton {
+    display: none;
+}
+/* search bar contents */
+#searchContainer.active #searchBar {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    gap: 6px;
+    justify-content: center;
+    align-items: center;
+}
+/* search input*/
+#searchContainer.active #searchInput {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    opacity: 1;
+    visibility: visible;
+    padding: 8px 10px;
+    border: none;
+    outline: none;
+    background: transparent;
+}
+/*CLOSE SEARCH (X) */
+#closeSearch {
+    display: none;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 50%;
+    font-size: 22px;
+    color: var(--secondary-text-color);
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    appearance: none;
+}
+/* Show X when search is open */
+#searchContainer.active #closeSearch {
+    display: flex;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    align-items: center;
+    justify-content: center;
+}
+/* Remove outlines from search buttons */
+#searchButton:focus,
+#searchButton:active,
+#closeSearch:focus,
+#closeSearch:active {
+    outline: none;
+    border: none;
+    box-shadow: none;
+}
+/*INBOX*/
+.inbox-button {
+    display: flex;
+    width: 58px;
+    height: 58px;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--button-bg-color);
+    color: var(--button-text-color);
+    font-size: 1.65rem;
+    cursor: pointer;
 }
 .home-inbox {
     position: absolute;
@@ -131,225 +344,69 @@ input:focus {
 .home-inbox ul {
     padding-left: 18px;
 }
-
-/*buttons*/
-button {
-    width: 100%;
-    padding: 13px;
-    margin-top: 15px;
-    font-family: 'Times New Roman',serif;
-    font-size: 16px;
-    background-color: var(--button-bg-color);
-    color: var(--button-text-color);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
+/*HAMBURGER MENU*/
+.menu-button {
+    outline: none !important;
+    box-shadow: none !important;
 }
-.primary-button {
-    background-color: #A2DAE0;
-    color: #263238;
+.menu-button:focus,
+.menu-button:active {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
 }
-.secondary-button {
-    background-color: #FC8E88;
-    color: #263238;
-}
-.top-bar{
-    display:flex;
-    justify-content: space-between;
-    align-items:center;
-    width: 100%;
-    min-height: 82px;
-    margin-bottom: 18px;
-    box-sizing:border-box;
-}
-.brand-title {
-    color: var(--text-color);
-    font-size: clamp(2rem, 3vw, 2.8rem);
-    font-weight: 700;
-    text-decoration: none;
-}
-.header-actions {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-.header-icon-button {
-    display: flex;
-    width: 58px;
-    height: 58px;
-    align-items: center;
-    justify-content: center;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: var(--button-bg-color);
-    color: var(--button-text-color);
-    font-size: 1.65rem;
-    cursor: pointer;
-}
-.top-bar h2{
-    margin: 0;
-}
-/*Search button*/
-.search-button {
-    width: 45px;
-    height: 45px;
-    padding: 0;
-    margin: 0;
-    background-color: #A2DAE0;
-    border: none;
-    border-radius: 50%;
-    font-size: 20px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    cursor: pointer;
-}
-.search-wrapper {
-    display: flex;
-    align-items: center;
+/*menu icon*/
+.menu-container {
     position: relative;
-}
-.search-container {
-    display: none;
+    margin-left: 0;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    margin: 10px auto 20px;
-    max-width: 430px;
+    z-index: 9999;
 }
-.search-container input{
-    flex:1;
-    min-width:0;
-    margin:0;
-}
-.close-search {
+.menu-button {
+    display: flex;
     width: 45px;
     height: 45px;
+    min-width: 45px;
+    flex-shrink: 0;
     padding: 0;
     margin: 0;
-    background-color: #FC8E88;
+    background-color: #A2DAE0;
     border: none;
     border-radius: 50%;
-    font-size: 18px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
     cursor: pointer;
 }
-#map {
-    width: 100%;
-    height: 500px;
-    border-radius: 10px;
-    overflow: hidden;
-    background-color: #F5F7F8;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-.map-page {
-    max-width: 100%;
-    margin: 22px auto 0;
-    padding: 0;
-}
-
-#eventBoundaryLabel {
-    margin: 0 0 12px;
-    color: var(--muted-text, #aab7c4);
-    font-size: 0.95rem;
-}
-.leaflet-div-icon.map-member-marker-icon {
-    background: transparent;
-    border: 0;
-}
-.map-member-pin {
-    display: block;
-    width: 20px;
-    height: 20px;
-    margin: 3px;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: var(--member-marker-color);
-    box-shadow: 0 1px 5px rgb(0 0 0 / 55%);
-}
-.member-location-button {
-    display: inline-flex;
-    width: auto;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 5px 8px;
-    text-align: left;
-}
-.member-location-swatch {
-    display: inline-block;
-    flex: 0 0 14px;
-    width: 14px;
-    height: 14px;
-    border: 1px solid #fff;
-    border-radius: 50%;
-    background: var(--member-marker-color);
-    box-shadow: 0 0 0 1px rgb(0 0 0 / 25%);
-}
-
-
-/*create acccount*/
-.account-header {
-    text-align: center;
-    margin-bottom: 30px;
-}
-.logo {
-    width: 65px;
-    height: 65px;
-    margin: 0 auto 15px;
-    border-radius: 5%;
-    background-color: #A2DAE0;
-    color: #263238;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 32px;
-    font-weight: bold;
-}
-.account-header h1 {
-    margin-bottom: 8px;
-}
-.account-header p {
-    margin-top: 0;
-    color: #666;
-}
-.form-section {
-    margin-bottom: 25px;
-    padding: 20px;
+.menu-options {
+    display: none;
+    position: absolute;
+    top: 55px;
+    right: 0;
+    width: 180px;
+    background-color: var(--card-bg-color);
     border: 1px solid var(--border-color);
     border-radius: 12px;
-    background-color: var(--card-bg-color);
+    padding: 8px;
+    z-index: 10000;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12);
 }
-.form-section h3 {
-    margin-top: 0;
-    color: #4F9FA8;
-}
-/*password rules*/
-.password-rules {
-    background-color: var(--card-bg-color);
+.menu-options button {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    border: none;
+    text-align: left;
     color: var(--text-color);
-    border-left: 4px solid #FC8E88;
-    border-radius: 6px;
+    cursor: pointer;
 }
-.password-rules ul {
-    margin-bottom: 0;
-    padding-left: 20px;
+.menu-options button:hover {
+    background-color: var(--hover-color);
 }
-.password-rules li {
-    margin: 5px 0;
-}
-.login-link {
-    text-align: center;
-    margin-top: 20px;
-}
-.login-link a {
-    color: #4F9FA8;
-    font-weight: bold;
-    text-decoration: none;
-}
-
-/* Bottom navigation */
+/*BOTTOM NAVIGATION*/
 .bottom-nav {
     position: fixed;
     bottom: 20px;
@@ -367,8 +424,6 @@ button {
     z-index: 1000;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
-
-/* Navigation links */
 .nav-item {
     text-decoration: none;
     color: var(--secondary-text-color, #657579);
@@ -382,8 +437,6 @@ button {
     gap: 4px;
     transition: 0.2s;
 }
-
-/* Navigation icons */
 .nav-icon {
     font-size: 24px;
     line-height: 1;
@@ -391,16 +444,14 @@ button {
     height: 26px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.8;
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
-/*nav label*/
 .nav-label {
     font-size: 11px;
     font-weight:500;
 }
-/* Active page */
 .nav-item.active {
     color: var(--text-color);
 }
@@ -409,7 +460,135 @@ button {
     padding: 6px 13px;
     border-radius: 15px;
 }
-/*SOS Button*/
+
+/*=========================================================================
+                            SHARED COMPONENTS
+                buttons, cards, inputs, back buttons, popups
+===========================================================================*/
+/*BUTTONS*/
+button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 15px;
+    font-family: 'Times New Roman',serif;
+    font-size: 16px;
+    background-color: var(--button-bg-color);
+    color: var(--button-text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.primary-button {
+    background-color: #A2DAE0;
+    color: #263238;
+}
+
+.secondary-button {
+    background-color: #FC8E88;
+    color: #263238;
+}
+/*CARDS*/
+.settings-card,
+.profile-card,
+.form-section {
+    background-color: var(--card-bg-color);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+}
+/* Wide profile settings cards match the reference while retaining a usable mobile view. */
+.profile-screen .app {
+    max-width: 1800px;
+    padding: 30px 28px 130px;
+}
+.profile-screen .profile-header { text-align: center; }
+.profile-screen .profile-header h1 { margin-bottom: 8px; }
+.profile-screen .profile-content {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0;
+    padding: 20px 0;
+}
+.profile-screen .profile-content > .settings-card{
+    min-width: 0;
+    min-height: 440px;
+    margin: 0;
+    padding: 22px 16px;
+    border-radius: 16px;
+}
+.profile-screen .profile-content > * + * { margin-left: -1px; }
+.profile-screen .profile-content h2 {
+    min-height: 2.4em;
+    margin: 0 0 18px;
+    font-size: clamp(1.05rem, 1.4vw, 1.45rem);
+    line-height: 1.15;
+}
+.profile-screen .profile-card { padding: 12px 0; }
+.profile-screen .profile-card .profile-pic {
+    width: 72px;
+    height: 72px;
+}
+.profile-screen .profile-edit-details { margin-top: 18px; }
+.profile-screen .profile-edit-details summary { cursor: pointer; }
+.profile-screen .settings-row { padding: 14px 0; }
+.profile-screen .bottom-nav { max-width: 500px; }
+/*INPUT*/
+input {
+    width: 100%;
+    padding: 12px;
+    font-family: 'Times New Roman',serif;
+    font-size: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+}
+input:focus {
+    outline: none;
+    border: 2px solid #A2DAE0;
+}
+label {
+    display: block;
+    margin-top: 20px;
+    margin-bottom: 6px;
+}
+.required {
+    color: #FC8E88;
+}
+input,
+textarea,
+select {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    border-color: var(--border-color);
+}
+/*BACK BUTTON*/
+
+/*POPUP(LOOK AT LAST ONE)*/
+.popup {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    justify-content: center;
+    align-items: center;
+    z-index: 2000; /*was added*/
+}
+.popup-content {
+    background-color: var(--card-bg-color);
+    color: var(--text-color);
+    padding: 20px;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.popup:target {   /*my original said .show*/
+    display: flex;
+}
+/*SOS*/
 .sos-button {
     width: 60px;
     height: 60px;
@@ -470,9 +649,82 @@ button {
     background-color: #263238;
     color: white;
 }
+/*=========================================================================
+                             LOGIN & ACCOUNT PAGES 
+                    login, create account, forgot password
+===========================================================================*/
+/* LOGIN */
+/* Keep signed-in pages hidden until the session check completes. */
+body[data-require-auth="true"] .app {
+    visibility: hidden;
+}
+body[data-require-auth="true"].is-authenticated .app {
+    visibility: visible;
+}
+/*CREATE ACCOUNT*/
+.account-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.account-header h1 {
+    margin-bottom: 8px;
+}
+.account-header p {
+    margin-top: 0;
+    color: var(--secondary-text-color);
+}
+.form-section {
+    margin-bottom: 25px;
+    padding: 20px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background-color: var(--card-bg-color);
+}
+.form-section h3 {
+    margin-top: 0;
+    color: var(--text-color);
+}
+/* PASSWORD RULES */
+.password-rules {
+    background-color: var(--card-bg-color);
+    color: var(--text-color);
+    border-left: 4px solid #FC8E88;
+    border-radius: 6px;
+}
+.password-rules ul {
+    margin-bottom: 0;
+    padding-left: 20px;
+}
+.password-rules li {
+    margin: 5px 0;
+}
+/*LOGIN LIINK*/
+.login-link {
+    text-align: center;
+    margin-top: 20px;
+}
+.login-link a {
+    color: #4F9FA8;
+    font-weight: bold;
+    text-decoration: none;
+}
+/*=========================================================================
+                                EVENT PAGES 
+                          create event, invitations
+===========================================================================*/
 
 
-/*mobile*/
+
+/*=========================================================================
+                            
+===========================================================================*/
+
+/*=========================================================================
+                             RESPONSIVE DESIGN
+                           mobile, desktop layout 
+===========================================================================*/
+/*MOBILE*/
 @media (max-width: 430px) {
     .home-screen .app {
         padding: 16px 14px 110px;
@@ -483,7 +735,7 @@ button {
     .header-actions {
         gap: 8px;
     }
-    .header-icon-button,
+    .inbox-button,
     .menu-button {
         width: 46px;
         height: 46px;
@@ -514,18 +766,65 @@ button {
         height: 72px;
     }
 }
-
-
-/* Settings & profile cards */
-.backend-panel {
-    max-width: 100%;
-    margin: 20px auto;
-    padding: 22px;
-    color: var(--text-color);
-    background-color: var(--card-bg-color);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
+/* Home layout based on the shared desktop mockup. */
+.home-events-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.28fr);
+    gap: 22px;
+    align-items: stretch;
 }
+.home-events-column { 
+    min-width: 0; 
+
+}
+.home-quick-actions {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-self: start;
+    min-height: 260px;
+    margin-top: 44px;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    background: var(--bg-color);
+}
+.home-quick-actions button {
+    min-height: 58px;
+    margin: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font-size: clamp(1rem, 1.5vw, 1.35rem);
+    font-weight: 700;
+    text-align: left;
+}
+/* Profile screen layout */
+@media (max-width: 1100px) {
+    .profile-screen .profile-content {
+        grid-template-columns: repeat(3, minmax(220px, 1fr));
+        gap: 12px;
+    }
+    .profile-screen .profile-content > * + * { margin-left: 0; }
+    .profile-screen .profile-content > .settings-card { 
+        min-height: 360px; 
+    }
+}
+@media (max-width: 700px) {
+    .home-events-actions { grid-template-columns: 1fr; }
+    .home-quick-actions {
+        min-height: 0;
+        margin-top: 4px;
+        padding: 10px 16px;
+    }
+    .home-quick-actions button { min-height: 46px; }
+    .profile-screen .app { padding: 24px 16px 120px; }
+    .profile-screen .profile-content { grid-template-columns: 1fr; }
+    .profile-screen .profile-content > .settings-card{ min-height: 0; }
+    .profile-screen .profile-content h2 { min-height: 0; }
+}
+
+/* my event */
 .events-heading {
     display: flex;
     align-items: center;
@@ -540,20 +839,8 @@ button {
     text-align: left;
     font-size: clamp(1.6rem, 2.5vw, 2.1rem);
 }
-.add-event-button {
-    width: 58px;
-    height: 58px;
-    flex: 0 0 58px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: var(--button-bg-color);
-    color: var(--button-text-color);
-    font-family: Arial, sans-serif;
-    font-size: 2rem;
-    cursor: pointer;
-}
+
+/*my events*/
 #eventsList li {
     margin: 12px 0;
     padding: 16px;
@@ -598,264 +885,41 @@ button {
     clip-path: inset(50%);
 }
 
-/* Home layout based on the shared desktop mockup. */
-.home-events-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.28fr);
-    gap: 22px;
-    align-items: stretch;
-}
-.home-events-column { min-width: 0; }
-.home-quick-actions {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-around;
-    align-self: start;
-    min-height: 260px;
-    margin-top: 44px;
-    padding: 18px;
-    border: 1px solid var(--border-color);
-    border-radius: 24px;
-    background: var(--bg-color);
-}
-.home-quick-actions button {
-    min-height: 58px;
-    margin: 4px 0;
-    border: 0;
-    background: transparent;
-    color: var(--text-color);
-    font-size: clamp(1rem, 1.5vw, 1.35rem);
-    font-weight: 700;
-    text-align: left;
+#eventBoundaryLabel {
+    margin: 0 0 12px;
+    color: var(--muted-text, #aab7c4);
+    font-size: 0.95rem;
 }
 
-/* Wide profile settings cards match the reference while retaining a usable mobile view. */
-.profile-screen .app {
-    max-width: 1800px;
-    padding: 30px 28px 130px;
-}
-.profile-screen .profile-header { text-align: center; }
-.profile-screen .profile-header h1 { margin-bottom: 8px; }
-.profile-screen .profile-content {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 0;
-    padding: 20px 0;
-}
-.profile-screen .profile-content > .settings-card,
-.profile-screen .profile-content > .profile-link {
-    min-width: 0;
-    min-height: 440px;
-    margin: 0;
-    padding: 22px 16px;
-    border-radius: 16px;
-}
-.profile-screen .profile-content > * + * { margin-left: -1px; }
-.profile-screen .profile-content h2 {
-    min-height: 2.4em;
-    margin: 0 0 18px;
-    font-size: clamp(1.05rem, 1.4vw, 1.45rem);
-    line-height: 1.15;
-}
-.profile-screen .profile-card { padding: 12px 0; }
-.profile-screen .profile-card .profile-pic {
-    width: 72px;
-    height: 72px;
-}
-.profile-screen .profile-edit-details { margin-top: 18px; }
-.profile-screen .profile-edit-details summary { cursor: pointer; }
-.profile-screen .settings-row { padding: 14px 0; }
-.profile-screen .bottom-nav { max-width: 500px; }
-
-@media (max-width: 1100px) {
-    .profile-screen .profile-content {
-        grid-template-columns: repeat(3, minmax(220px, 1fr));
-        gap: 12px;
-    }
-    .profile-screen .profile-content > * + * { margin-left: 0; }
-    .profile-screen .profile-content > .settings-card,
-    .profile-screen .profile-content > .profile-link { min-height: 360px; }
-}
-@media (max-width: 700px) {
-    .home-events-actions { grid-template-columns: 1fr; }
-    .home-quick-actions {
-        min-height: 0;
-        margin-top: 4px;
-        padding: 10px 16px;
-    }
-    .home-quick-actions button { min-height: 46px; }
-    .profile-screen .app { padding: 24px 16px 120px; }
-    .profile-screen .profile-content { grid-template-columns: 1fr; }
-    .profile-screen .profile-content > .settings-card,
-    .profile-screen .profile-content > .profile-link { min-height: 0; }
-    .profile-screen .profile-content h2 { min-height: 0; }
-}
-
-.backend-panel form,
-.backend-panel section,
-.backend-panel details {
-    margin: 14px 0;
-}
-
-.backend-panel label {
-    display: block;
-    margin: 10px 0;
-}
-
-.backend-panel button,
-.backend-panel summary {
-    cursor: pointer;
-}
-
-.backend-panel ul {
-    padding-left: 20px;
-}
-
-.backend-panel li {
-    margin: 8px 0;
-}
-
-.backend-panel [role="status"] {
-    min-height: 1.2em;
-    color: var(--secondary-text-color);
-}
-
-.settings-card,
-.profile-card,
-.form-section {
-    background-color: var(--card-bg-color);
-    color: var(--text-color);
-    border: 1px solid var(--border-color);
-}
-
-/*headings*/
-h1, h2, h3,
-.settings-title,
-.profile-details h2{
-    color: var(--text-color);
-}
-
-/*secondary text*/
-.settings-subtitle,
-.settings-description,
-.profile-subtitle,
-.profile-bio {
-    color: var(--secondary-text-color);
-}
-
-/* Settings rows */
-.settings-row,
-.choice-row {
-    color: var(--text-color);
-    border-color: var(--border-color);
-}
-
-/*input*/
-input,
-textarea,
-select {
-    background-color: var(--bg-color);
-    color: var(--text-color);
-    border-color: var(--border-color);
-}
-
-/*navigation*/
-nav li a.active{
-    background-color: var(--button-bg-color);
-}
-
-/*appearance radio buttons*/
-.choice-row input[type="radio"] {
-    width: 18px;
-    height: 18px;
-    accent-color: #A2DAE0;
-    cursor: pointer;
-}
-
-/*menu icon*/
-.menu-container {
-    position: relative;
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    z-index: 9999;
-}
-.menu-button {
-    display: flex;
-    width: 45px;
-    height: 45px;
-    min-width: 45px;
-    flex-shrink: 0;
-    padding: 0;
-    margin: 10px;
-    background-color: #A2DAE0;
-    border: 2px solid black;
-    border-radius: 50%;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 4px;
-    cursor: pointer;
-}
-.menu-button span{
+/* Member pins on the map */
+.map-member-pin {
     display: block;
     width: 20px;
-    height: 3px;
-    background-color: #263238;
-}
-.menu-options {
-    display: none;
-    position: absolute;
-    top: 100%;
-    right: 0;
-    background: var(--card-bg-color);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    z-index: 10000;
-    min-width: 150px;
-}
-.menu-options button {
-    display: block;
-    width: 100%;
-    padding: 12px;
-    background: none;
-    border: none;
-    text-align: left;
-    color: var(--text-color);
-    cursor: pointer;
-}
-.menu-options button:hover {
-    background-color: var(--hover-color);
+    height: 20px;
+    margin: 3px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--member-marker-color);
+    box-shadow: 0 1px 5px rgb(0 0 0 / 55%);
 }
 
-/*Popup*/
-.popup {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
-    justify-content: center;
+.member-location-button {
+    display: inline-flex;
+    width: auto;
     align-items: center;
-}
-.popup-content {
-    background-color: var(--card-bg-color);
-    color: var(--text-color);
-    padding: 20px;
-    border-radius: 10px;
-    text-align: center;
-}
-.popup:target {
-    display: flex;
-}
-/* Keep signed-in pages hidden until the session check completes. */
-body[data-require-auth="true"] .app {
-    visibility: hidden;
+    gap: 8px;
+    margin: 0;
+    padding: 5px 8px;
+    text-align: left;
 }
 
-body[data-require-auth="true"].is-authenticated .app {
-    visibility: visible;
+.member-location-swatch {
+    display: inline-block;
+    flex: 0 0 14px;
+    width: 14px;
+    height: 14px;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    background: var(--member-marker-color);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 25%);
 }
