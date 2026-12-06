@@ -74,6 +74,31 @@ test("login page submits a username or email to the login API", async () => {
     assert.equal(app.window.location.href, "CreateAccount.html");
 });
 
+test("offline demo serves and updates sample data without calling the backend", async () => {
+    let networkCalls = 0;
+    const { app, storage } = createApp({
+        fetch: async () => { networkCalls += 1; throw new Error("Database should not be needed"); }
+    });
+
+    
+    assert.equal(app.window.location.href, "HomePage.html");
+    assert.equal(storage.get("cybertrak-demo-active"), "true");
+    const initial = await app.apiRequest("/api/events");
+    assert.equal(initial.events[0].eventName, "CyberTrak Demo Meetup");
+
+    const created = await app.apiRequest("/api/events", {
+        method: "POST",
+        body: { eventName: "Local test event", eventDate: "2026-12-05", eventTime: "19:00", radiusMeters: 100 }
+    });
+    await app.apiRequest(`/api/events/${created.eventId}/messages`, {
+        method: "POST", body: { text: "This stays in browser storage." }
+    });
+    const messages = await app.apiRequest(`/api/events/${created.eventId}/messages`);
+
+    assert.equal(messages.messages[0].text, "This stays in browser storage.");
+    assert.equal(networkCalls, 0);
+});
+
 test("account creation sends validated fields to the registration API", async () => {
     const requests = [];
     const { app, elements } = createApp({
