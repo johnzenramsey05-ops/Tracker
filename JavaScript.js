@@ -927,46 +927,6 @@ async function loadNotifications() {
         if (!(result.notifications || []).length) appendTextItem(list, "No notifications.");
     } catch (error) { setInboxStatus(error.message); }
 }
-
-async function initializeProfilePreferences() {
-    try {
-        const result = await apiRequest("/api/profile");
-        const profile = result.profile;
-        const name = document.querySelector(".profile-info h2");
-        if (name) name.textContent = `${profile.firstName} ${profile.lastName}`;
-        document.getElementById("profileFirstName").value = profile.firstName;
-        document.getElementById("profileLastName").value = profile.lastName;
-        const pushToggle = document.getElementById("pushNotifications");
-        pushToggle.checked = profile.pushNotificationsEnabled;
-        const savedAppearance = profile.appearance === "automatic" ? "auto" : profile.appearance;
-        localStorage.setItem("appearance", savedAppearance);
-        const input = document.querySelector(`input[name="appearance"][value="${profile.appearance}"]`);
-        if (input) input.checked = true;
-        applyAppearance(savedAppearance);
-        pushToggle.addEventListener("change", () => saveProfile({ pushNotificationsEnabled: pushToggle.checked }));
-        document.getElementById("profileForm")?.addEventListener("submit", async event => {
-            event.preventDefault();
-            const firstName = document.getElementById("profileFirstName").value.trim();
-            const lastName = document.getElementById("profileLastName").value.trim();
-            await saveProfile({ firstName, lastName });
-            if (name) name.textContent = `${firstName} ${lastName}`;
-        });
-    } catch (error) {
-        const status = document.getElementById("profileStatus");
-        if (status) status.textContent = error.message;
-    }
-}
-
-async function saveProfile(changes) {
-    try {
-        await apiRequest("/api/profile", { method: "PUT", body: changes });
-        const status = document.getElementById("profileStatus");
-        if (status) status.textContent = "Preference saved.";
-    } catch (error) {
-        const status = document.getElementById("profileStatus");
-        if (status) status.textContent = error.message;
-    }
-}
 //check login info
 // Submits account credentials and handles the authenticated session response.
 async function login() {
@@ -1106,42 +1066,7 @@ function closeSearch() {
     menuOptions.style.display = menuOptions.style.display === "block" ? "none" : "block";
 }
 */
-//sos button
-function SOS() {
-    const popup = document.getElementById("sosPopup");
-    popup.style.display = "flex";
 
-    const status = document.getElementById("countdown");
-    const sosMessage = document.getElementById("sosMessage");
-    if (status) status.textContent = "Sending alert…";
-    if (sosMessage) sosMessage.textContent = "";
-    return sendEventSOS();
-}
-async function sendEventSOS() {
-    const message = document.getElementById("sosMessage");
-    const status = document.getElementById("countdown");
-    if (!selectedEventId) {
-        if (message) message.textContent = "Select an active event before sending an alert.";
-        if (status) status.textContent = "No active event";
-        return;
-    }
-    try {
-        const result = await apiRequest(`/api/events/${selectedEventId}/sos`, { method: "POST", body: {} });
-        if (message) message.textContent = `Alert sent to ${result.recipientCount} event member(s).`;
-        if (status) status.textContent = "Alert sent";
-    } catch (error) {
-        if (message) message.textContent = error.message;
-        if (status) status.textContent = "Alert failed";
-    }
-}
-// Close the result popup; an alert already sent cannot be recalled.
-function cancelSOS() {
-    document.getElementById("sosPopup").style.display = "none";
-}
-//call 911
-function call911() {
-    window.location.href = "tel:911";
-}
 // Request a one-time password reset link without revealing whether an account exists.
 // Requests a password-reset email without revealing whether an account exists.
 // Requests a password-reset email without revealing whether the account exists.
