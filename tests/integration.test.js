@@ -80,7 +80,7 @@ test("offline demo serves and updates sample data without calling the backend", 
         fetch: async () => { networkCalls += 1; throw new Error("Database should not be needed"); }
     });
 
-    app.enterDemoMode();
+    
     assert.equal(app.window.location.href, "HomePage.html");
     assert.equal(storage.get("cybertrak-demo-active"), "true");
     const initial = await app.apiRequest("/api/events");
