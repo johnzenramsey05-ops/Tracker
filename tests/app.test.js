@@ -1,3 +1,4 @@
+// Checks isolated frontend behaviors using the test browser fixture.
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { createApp, createLeafletMock } = require("./app-fixture");

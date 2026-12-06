@@ -1,4 +1,5 @@
 """Focused API tests for per-event location consent and access control."""
+# Checks location consent, retention, access control, map data, and geofence alerts.
 
 import sys
 import types

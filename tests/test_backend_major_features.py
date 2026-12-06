@@ -1,4 +1,5 @@
 """Mock-database API coverage for the event and social backend features."""
+# Checks profile settings, friendships, messaging, polls, and SOS routes.
 
 import sys
 import types

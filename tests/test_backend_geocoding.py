@@ -1,4 +1,5 @@
 """Tests for the backend Geoapify address lookup."""
+# Checks address lookup behavior and API-key handling.
 
 import json
 import os

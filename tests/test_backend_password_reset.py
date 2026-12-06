@@ -1,4 +1,5 @@
 """Password reset API tests using an in-memory PostgreSQL-shaped fake."""
+# Checks password-reset token delivery, expiry behavior, and password updates.
 
 import os
 import unittest

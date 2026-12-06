@@ -1,5 +1,6 @@
 /* Shared account-form validation for the browser and the Node test suite. */
 (function (root) {
+    // Checks the local part and each domain label to catch malformed email addresses.
     function isValidEmail(email) {
         if (typeof email !== "string" || email.length > 254 || email.trim() !== email) {
             return false;
@@ -32,6 +33,7 @@
             || /^xn--[A-Za-z0-9-]{2,59}$/i.test(topLevelDomain);
     }
 
+    // Enforces the browser-visible password rules before the request reaches the backend.
     function validatePassword(password, firstName, lastName) {
         const errors = [];
         if (typeof password !== "string" || password.length < 12) {
@@ -61,6 +63,7 @@
         return errors;
     }
 
+    // Validates all sign-up fields and collects user-readable errors for the form.
     function validateRegistration(fields) {
         const errors = [];
         for (const [field, label] of [["firstName", "First"], ["lastName", "Last"]]) {
@@ -92,6 +95,7 @@
         return errors;
     }
 
+    // Uses UTC calendar dates so age checks do not shift with the browser's timezone.
     function isAtLeast13(birthDate, today = new Date()) {
         if (typeof birthDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
             return false;
@@ -111,6 +115,7 @@
         return age >= 13;
     }
 
+    // Expose the same validators to browser forms and the Node-based test suite.
     const validation = { isValidEmail, validatePassword, validateRegistration, isAtLeast13 };
     root.CyberTrakValidation = validation;
     if (typeof module !== "undefined" && module.exports) {

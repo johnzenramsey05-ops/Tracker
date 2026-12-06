@@ -1,3 +1,4 @@
+/* ESLint rules for the browser scripts and test code. */
 const js = require("@eslint/js");
 const globals = require("globals");
 

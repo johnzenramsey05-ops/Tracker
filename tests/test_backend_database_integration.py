@@ -1,4 +1,5 @@
 """Read-only smoke test for configured PostgreSQL and applied CyberTrak schema."""
+# Checks the live database connection and required schema when integration testing is enabled.
 
 import os
 import unittest

@@ -24,6 +24,7 @@ from flask import Flask, abort, g, jsonify, make_response, request, send_from_di
 from backend.database.connection import connect_db
 from backend.validation import is_valid_email, validate_password, validate_registration
 
+# Keep request parsing bounded, and tune location freshness separately from database retention.
 MAX_REQUEST_BYTES = 16 * 1024
 LOCATION_INACTIVE_AFTER_SECONDS = 45
 LOCATION_RETENTION_SECONDS = 300
@@ -60,10 +61,12 @@ FRONTEND_FILES = frozenset({
 })
 
 
+# Used to reject ambiguous JSON bodies that repeat a property name.
 class DuplicateJSONKey(ValueError):
     pass
 
 
+# Rejects JSON objects that repeat a key, avoiding ambiguous request values.
 def reject_duplicate_keys(pairs):
     result = {}
     for key, value in pairs:
@@ -73,6 +76,7 @@ def reject_duplicate_keys(pairs):
     return result
 
 
+# Reads a bounded JSON request body and verifies it is an object.
 def read_json_object():
     """Parse a JSON object and reject duplicate keys and non-object bodies."""
     if request.mimetype != "application/json":
@@ -89,18 +93,22 @@ def read_json_object():
     return data, None
 
 
+# Hashes a secret token before it is stored or compared in the database.
 def digest_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+# Represents provider/configuration failures during an address lookup.
 class GeocodingError(RuntimeError):
     """Raised when Geoapify is unavailable or isn't configured."""
 
 
+# Represents a valid geocoding request for which no matching venue was found.
 class AddressNotFoundError(ValueError):
     """Raised when Geoapify returns no match for a venue address."""
 
 
+# Looks up coordinates for a venue address using the configured geocoding provider.
 def geocode_address(address):
     """Look up one venue address through Geoapify without exposing its key."""
     api_key = os.getenv("GEOCODING_API_KEY", "").strip()
@@ -132,6 +140,7 @@ def geocode_address(address):
     return {"latitude": latitude, "longitude": longitude}
 
 
+# Builds a stable, scope-specific key for authentication throttling.
 def login_rate_limit_key(scope, value):
     """Hash a login identity/IP bucket without storing its original value."""
     secret = os.getenv("LOGIN_RATE_LIMIT_SECRET", "").strip()
@@ -141,6 +150,7 @@ def login_rate_limit_key(scope, value):
     return hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
 
 
+# Extracts and validates the requesting client IP address.
 def get_client_ip():
     """Return Render's forwarded visitor IP, falling back to the peer IP."""
     candidate = request.headers.get("CF-Connecting-IP", "").strip()
@@ -155,6 +165,7 @@ def get_client_ip():
         return request.remote_addr or "unknown"
 
 
+# Sends the one-time password-reset link through Resend.
 def send_password_reset_email(recipient, reset_url):
     """Send a reset link through the Resend email API without logging secrets."""
     api_key = os.getenv("EMAIL_PROVIDER_API_KEY", "").strip()
@@ -196,6 +207,7 @@ def send_password_reset_email(recipient, reset_url):
         raise RuntimeError("Email provider could not send the reset email") from error
 
 
+# Calculates straight-line distance between two geographic coordinates.
 def distance_meters(latitude_a, longitude_a, latitude_b, longitude_b):
     """Return great-circle distance between two GPS coordinates in meters."""
     earth_radius_meters = 6_371_000
@@ -210,6 +222,7 @@ def distance_meters(latitude_a, longitude_a, latitude_b, longitude_b):
     return earth_radius_meters * 2 * math.atan2(math.sqrt(haversine), math.sqrt(1 - haversine))
 
 
+# Creates the Flask app, configures security, and registers API routes.
 def create_app():
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
@@ -223,7 +236,9 @@ def create_app():
     app.logger.setLevel(logging.INFO)
     password_hasher = PasswordHasher()
 
+    # Protects a route by requiring a valid session cookie.
     def authenticated(view):
+        # Loads the session owner and enforces CSRF validation on write requests.
         @wraps(view)
         def wrapped(*args, **kwargs):
             raw_token = request.cookies.get(SESSION_COOKIE, "")
@@ -265,12 +280,14 @@ def create_app():
             return view(*args, **kwargs)
         return wrapped
 
+    # Checks the CSRF token supplied with a state-changing request.
     def csrf_valid():
         supplied = request.headers.get("X-CSRF-Token", "")
         return bool(supplied) and hmac.compare_digest(
             digest_token(supplied), g.csrf_token_hash
         )
 
+    # Returns notifications belonging to the current user.
     @app.get("/api/notifications")
     @authenticated
     def list_notifications():
@@ -321,6 +338,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Marks one of the current user's notifications as read.
     @app.put("/api/notifications/<int:notification_id>/read")
     @authenticated
     def mark_notification_read(notification_id):
@@ -360,6 +378,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Checks that a user is an active member of an event.
     def active_event_membership(cursor, event_id, user_id, lock=False):
         lock_clause = " FOR UPDATE" if lock else ""
         cursor.execute(
@@ -370,6 +389,7 @@ def create_app():
         )
         return cursor.fetchone()
 
+    # Sets the secure session and CSRF cookies on an HTTP response.
     def set_auth_cookies(response, session_token, csrf_token, max_age):
         secure = app.config["SESSION_COOKIE_SECURE"]
         response.set_cookie(
@@ -392,20 +412,24 @@ def create_app():
         )
         return response
 
+    # Serves the main frontend page from the project directory.
     @app.get("/")
     def frontend_home():
         return send_from_directory(FRONTEND_ROOT, "LoginPage.html")
 
+    # Serves a frontend asset while restricting file lookup to the frontend directory.
     @app.get("/<path:filename>")
     def frontend_file(filename):
         if filename not in FRONTEND_FILES:
             abort(404)
         return send_from_directory(FRONTEND_ROOT, filename)
 
+    # Reports whether the Flask service is responding.
     @app.get("/api/health")
     def health():
         return jsonify({"status": "ok"}), 200
 
+    # Checks database connectivity without exposing credentials or query details.
     @app.get("/api/health/db")
     def database_health():
         connection = None
@@ -426,10 +450,12 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Returns a controlled error when a request exceeds the configured size limit.
     @app.errorhandler(413)
     def request_too_large(_error):
         return jsonify({"error": "Request body is too large."}), 413
 
+    # Validates and creates an account, storing only a password hash.
     @app.post("/api/users/register")
     def register_user():
         data, error_response = read_json_object()
@@ -478,6 +504,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Checks credentials, enforces rate limits, and creates an authenticated session.
     @app.post("/api/auth/login")
     def login():
         data, error_response = read_json_object()
@@ -608,6 +635,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Creates a one-time reset token and sends it by email when configured.
     @app.post("/api/auth/password-reset")
     def request_password_reset():
         data, error_response = read_json_object()
@@ -681,6 +709,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Validates a reset token, updates the password, and revokes existing sessions.
     @app.post("/api/auth/password-reset/confirm")
     def confirm_password_reset():
         data, error_response = read_json_object()
@@ -738,11 +767,13 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Returns the identity and CSRF token associated with the current session.
     @app.get("/api/auth/me")
     @authenticated
     def current_user():
         return jsonify({"user": g.current_user, "csrfToken": request.cookies.get(CSRF_COOKIE, "")}), 200
 
+    # Revokes the current session and clears authentication cookies.
     @app.post("/api/auth/logout")
     @authenticated
     def logout():
@@ -784,6 +815,7 @@ def create_app():
         response.delete_cookie(CSRF_COOKIE, path="/api", secure=app.config["SESSION_COOKIE_SECURE"], httponly=False, samesite="Strict")
         return response
 
+    # Converts database date/time values to API-friendly text.
     def serialize_event_time(value, separator=None):
         if value is None:
             return None
@@ -799,6 +831,7 @@ def create_app():
             return value.isoformat()
         return str(value)
 
+    # Maps an event database row to the response shape used by the frontend.
     def event_payload(row):
         return {
             "eventId": row[0],
@@ -818,6 +851,7 @@ def create_app():
             "venueLongitude": row[14] if len(row) > 14 else None,
         }
 
+    # Validates an address and returns coordinates from the geocoding service.
     @app.post("/api/geocode")
     @authenticated
     def geocode_venue_address():
@@ -836,6 +870,7 @@ def create_app():
         except GeocodingError as error:
             return jsonify({"error": str(error)}), 503
 
+    # Creates an event and its host membership in one database transaction.
     @app.post("/api/events")
     @authenticated
     def create_event():
@@ -1000,6 +1035,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Lists events available to the authenticated user.
     @app.get("/api/events")
     @authenticated
     def list_events():
@@ -1028,6 +1064,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Returns event details after checking the user's membership.
     @app.get("/api/events/<int:event_id>")
     @authenticated
     def get_event(event_id):
@@ -1058,6 +1095,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Records whether the user opted into location sharing for an event.
     @app.put("/api/events/<int:event_id>/location-sharing")
     @authenticated
     def set_location_sharing(event_id):
@@ -1108,6 +1146,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Validates and stores a temporary location update for an opted-in member.
     @app.put("/api/events/<int:event_id>/location")
     @authenticated
     def update_event_location(event_id):
@@ -1250,6 +1289,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Returns recent, permitted location updates for event members.
     @app.get("/api/events/<int:event_id>/locations")
     @authenticated
     def list_event_locations(event_id):
@@ -1309,6 +1349,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Creates an invitation for an eligible user to join an event.
     @app.post("/api/events/<int:event_id>/invitations")
     @authenticated
     def invite_to_event(event_id):
@@ -1386,6 +1427,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Returns pending event invitations addressed to the current user.
     @app.get("/api/event-invitations")
     @authenticated
     def list_event_invitations():
@@ -1426,6 +1468,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Accepts or declines an invitation and updates event membership.
     @app.post("/api/event-invitations/<int:invitation_id>/respond")
     @authenticated
     def respond_to_invitation(invitation_id):
@@ -1498,6 +1541,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Removes the current user from an event and clears related sharing state.
     @app.post("/api/events/<int:event_id>/leave")
     @authenticated
     def leave_event(event_id):
@@ -1545,6 +1589,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Ends an event and cleans up its active membership and location data.
     @app.post("/api/events/<int:event_id>/end")
     @authenticated
     def end_event(event_id):
@@ -1590,6 +1635,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Allows an event host to delete the event and dependent records.
     @app.delete("/api/events/<int:event_id>")
     @authenticated
     def delete_event(event_id):
@@ -1643,6 +1689,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Returns the current user's profile and preferences.
     @app.get("/api/profile")
     @authenticated
     def get_profile():
@@ -1677,6 +1724,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Validates and updates allowed profile fields and preferences.
     @app.put("/api/profile")
     @authenticated
     def update_profile():
@@ -1747,6 +1795,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Lists accepted friendships and pending friend requests for the user.
     @app.get("/api/friends")
     @authenticated
     def list_friends():
@@ -1779,6 +1828,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Creates a friendship request while preventing invalid or duplicate requests.
     @app.post("/api/friends")
     @authenticated
     def request_friendship():
@@ -1833,6 +1883,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Accepts or declines an incoming friendship request.
     @app.post("/api/friends/<int:friendship_id>/respond")
     @authenticated
     def respond_to_friendship(friendship_id):
@@ -1871,6 +1922,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Removes a friendship relationship owned by the current user.
     @app.delete("/api/friends/<int:friendship_id>")
     @authenticated
     def remove_friendship(friendship_id):
@@ -1900,6 +1952,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Returns messages for an event when the user is an active member.
     @app.get("/api/events/<int:event_id>/messages")
     @authenticated
     def list_messages(event_id):
@@ -1946,6 +1999,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Creates an event message after validating the sender's membership and text.
     @app.post("/api/events/<int:event_id>/messages")
     @authenticated
     def create_message(event_id):
@@ -1985,6 +2039,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Returns polls and vote totals for an event.
     @app.get("/api/events/<int:event_id>/polls")
     @authenticated
     def list_polls(event_id):
@@ -2033,6 +2088,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Creates an event poll with its validated answer options.
     @app.post("/api/events/<int:event_id>/polls")
     @authenticated
     def create_poll(event_id):
@@ -2093,6 +2149,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Records the current member's vote while enforcing the poll rules.
     @app.post("/api/events/<int:event_id>/polls/<int:poll_id>/vote")
     @authenticated
     def vote_in_poll(event_id, poll_id):
@@ -2146,6 +2203,7 @@ def create_app():
             if connection is not None:
                 connection.close()
 
+    # Creates an SOS alert and notifies active members of the event.
     @app.post("/api/events/<int:event_id>/sos")
     @authenticated
     def send_event_sos(event_id):
