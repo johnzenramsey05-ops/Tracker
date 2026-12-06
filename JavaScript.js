@@ -78,137 +78,6 @@ async function apiRequest(path, options = {}) {
     return result;
 }
 
-function demoSeed() {
-    return {
-        profile: { userId: 1, firstName: "Alex", lastName: "Demo", email: "alex@example.test", username: "alexdemo", phase: "Demo", pushNotificationsEnabled: true, appearance: "system" },
-        events: [{ eventId: 101, creatorId: 1, locationId: null, eventName: "CyberTrak Demo Meetup", description: "Sample event for exploring the app offline.", eventDate: "2026-12-03", eventTime: "18:00:00", radiusMeters: 100, status: "active", role: "host", locationSharingEnabled: false }],
-        invitations: [{ invitationId: 201, eventId: 102, eventName: "Sample invited event", eventDate: "2026-12-04", eventTime: "17:30:00", invitedBy: "samdemo" }],
-        friends: [{ friendshipId: 401, userId: 2, username: "SamDemo", status: "accepted", direction: "outgoing" }, { friendshipId: 402, userId: 3, username: "JordanDemo", status: "pending", direction: "incoming" }],
-        notifications: [{ notificationId: 301, eventId: 101, type: "welcome", message: "Welcome to the offline demo.", isRead: false }],
-        messages: { 101: [{ messageId: 1, sender: "SamDemo", text: "Welcome to the sample event." }] },
-        polls: { 101: [{ pollId: 501, question: "What time works best?", isOpen: true, options: [{ optionId: 701, text: "6 PM", votes: 1 }, { optionId: 702, text: "7 PM", votes: 0 }] }] },
-        locations: {}, nextEventId: 103, nextInvitationId: 202, nextFriendId: 403, nextMessageId: 2, nextPollId: 502, nextOptionId: 703, nextNotificationId: 302
-    };
-}
-
-function readDemoData() {
-    try {
-        const saved = localStorage.getItem(DEMO_DATA_KEY);
-        if (saved) return JSON.parse(saved);
-    } catch { /* Replace invalid or unavailable demo state with sample data. */ }
-    return demoSeed();
-}
-
-function writeDemoData(data) {
-    localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(data));
-}
-
-function enterDemoMode() {
-    if (!localStorage.getItem(DEMO_DATA_KEY)) writeDemoData(demoSeed());
-    localStorage.setItem(DEMO_ACTIVE_KEY, "true");
-    window.location.href = "HomePage.html";
-}
-
-async function demoApiRequest(path, options = {}) {
-    const data = readDemoData();
-    const method = options.method || "GET";
-    const body = options.body || {};
-    const eventMatch = path.match(/^\/api\/events\/(\d+)\/(.+)$/);
-    const save = result => { writeDemoData(data); return result; };
-    if (path === "/api/events" && method === "GET") return { events: data.events };
-    if (path === "/api/events" && method === "POST") {
-        const eventId = data.nextEventId++;
-        data.events.push({ eventId, creatorId: 1, locationId: null, ...body, status: "active", role: "host", locationSharingEnabled: false });
-        data.messages[eventId] = [];
-        data.polls[eventId] = [];
-        return save({ eventId, status: "active" });
-    }
-    const deleteEventMatch = path.match(/^\/api\/events\/(\d+)$/);
-    if (deleteEventMatch && method === "DELETE") {
-        const eventId = Number(deleteEventMatch[1]);
-        data.events = data.events.filter(item => item.eventId !== eventId);
-        data.invitations = data.invitations.filter(item => item.eventId !== eventId);
-        delete data.messages[eventId];
-        delete data.polls[eventId];
-        delete data.locations[eventId];
-        return save({ status: "cancelled", eventId });
-    }
-    const leaveEventMatch = path.match(/^\/api\/events\/(\d+)\/leave$/);
-    if (leaveEventMatch && method === "POST") {
-        const eventId = Number(leaveEventMatch[1]);
-        data.events = data.events.filter(item => item.eventId !== eventId);
-        delete data.locations[eventId];
-        return save({ status: "left", eventId });
-    }
-    if (path === "/api/event-invitations" && method === "GET") return { invitations: data.invitations };
-    let match = path.match(/^\/api\/event-invitations\/(\d+)\/respond$/);
-    if (match && method === "POST") {
-        const invite = data.invitations.find(item => item.invitationId === Number(match[1]));
-        if (invite && body.decision === "accept") data.events.push({ eventId: invite.eventId, eventName: invite.eventName, eventDate: invite.eventDate, eventTime: invite.eventTime, role: "member", status: "active", locationSharingEnabled: false });
-        data.invitations = data.invitations.filter(item => item.invitationId !== Number(match[1]));
-        return save({ status: body.decision });
-    }
-    if (path === "/api/friends" && method === "GET") return { friends: data.friends };
-    if (path === "/api/friends" && method === "POST") {
-        data.friends.push({ friendshipId: data.nextFriendId++, username: String(body.identity || "Demo Friend"), status: "pending", direction: "outgoing" });
-        return save({ status: "pending" });
-    }
-    match = path.match(/^\/api\/friends\/(\d+)(?:\/(respond))?$/);
-    if (match && method === "POST" && match[2]) {
-        const friend = data.friends.find(item => item.friendshipId === Number(match[1]));
-        if (friend) friend.status = body.decision === "accept" ? "accepted" : "declined";
-        return save({ status: body.decision });
-    }
-    if (match && method === "DELETE") { data.friends = data.friends.filter(item => item.friendshipId !== Number(match[1])); return save({ status: "removed" }); }
-    if (path.startsWith("/api/notifications") && method === "GET") return { notifications: data.notifications };
-    match = path.match(/^\/api\/notifications\/(\d+)\/read$/);
-    if (match && method === "PUT") { const note = data.notifications.find(item => item.notificationId === Number(match[1])); if (note) note.isRead = true; return save({ status: "read" }); }
-    if (path === "/api/profile" && method === "GET") return { profile: data.profile };
-    if (path === "/api/profile" && method === "PUT") { Object.assign(data.profile, body); return save({ profile: data.profile }); }
-    if (eventMatch) {
-        const eventId = Number(eventMatch[1]);
-        const resource = eventMatch[2];
-        const event = data.events.find(item => item.eventId === eventId);
-        if (!event) throw new Error("That sample event was not found.");
-        if (resource === "invitations" && method === "POST") {
-            data.invitations.push({ invitationId: data.nextInvitationId++, eventId: eventId + 1000, eventName: `Invitation for ${body.usernameOrEmail}`, eventDate: event.eventDate, eventTime: event.eventTime, invitedBy: "alexdemo" });
-            return save({ status: "pending" });
-        }
-        if (resource === "location-sharing" && method === "PUT") {
-            event.locationSharingEnabled = Boolean(body.enabled);
-            if (!event.locationSharingEnabled) delete data.locations[eventId];
-            return save({ status: event.locationSharingEnabled ? "enabled" : "disabled" });
-        }
-        if (resource === "location" && method === "PUT") {
-            data.locations[eventId] = [{ userId: 1, username: data.profile.username, ...body, connectionStatus: "active" }];
-            return save({ status: "updated" });
-        }
-        if (resource === "locations" && method === "GET") return { locations: data.locations[eventId] || [] };
-        if (resource === "messages" && method === "GET") return { messages: data.messages[eventId] || [] };
-        if (resource === "messages" && method === "POST") {
-            (data.messages[eventId] ||= []).push({ messageId: data.nextMessageId++, sender: data.profile.username, text: String(body.text || "") });
-            return save({ status: "sent" });
-        }
-        if (resource === "polls" && method === "GET") return { polls: data.polls[eventId] || [] };
-        if (resource === "polls" && method === "POST") {
-            (data.polls[eventId] ||= []).push({ pollId: data.nextPollId++, question: body.question, isOpen: true, options: (body.options || []).map(text => ({ optionId: data.nextOptionId++, text, votes: 0 })) });
-            return save({ status: "created" });
-        }
-        match = resource.match(/^polls\/(\d+)\/vote$/);
-        if (match && method === "POST") {
-            const poll = (data.polls[eventId] || []).find(item => item.pollId === Number(match[1]));
-            const option = poll?.options.find(item => item.optionId === Number(body.optionId));
-            if (option) option.votes += 1;
-            return save({ status: "voted" });
-        }
-        if (resource === "sos" && method === "POST") {
-            data.notifications.unshift({ notificationId: data.nextNotificationId++, eventId, type: "sos", message: `Demo SOS alert from ${data.profile.username}.`, isRead: false });
-            return save({ status: "sent", recipientCount: 2 });
-        }
-    }
-    throw new Error("That action is not available in the offline demo.");
-}
-
 function setBackendStatus(message) {
     const status = document.getElementById("backendStatus");
     if (status) status.textContent = message;
@@ -1348,90 +1217,17 @@ async function completePasswordReset() {
 /*=================================================================
 Search: openSearch & closeSearch                           
 ===================================================================*/
-function openSearch() {
-    const container = document.getElementById("searchContainer");
-    const searchInput = document.getElementById("searchInput");
 
-    container.classList.add("active");
-    searchInput.focus();
-}
-function closeSearch() {
-    const container = document.getElementById("searchContainer");
-    const searchInput = document.getElementById("searchInput");
-
-    container.classList.remove("active");
-    searchInput.value = "";
-}
 /*=================================================================
 Event creation: createEvent, saveEventDetails, displayEventTime
 //deleteEvent, leaveEvent, inviteFriend
 ===================================================================*/
-function goToCreateEvent() {
-    window.location.href = "CreateEvent.html";
-}
-function saveEventDetails() {
-    const eventDraft = {
-        eventName: document.getElementById("eventName").value.trim(),
-        date: document.getElementById("eventDate").value,
-        startTime: document.getElementById("startTime").value,
-        endTime: document.getElementById("endTime").value,
-        location: document.getElementById("eventLocation").value.trim(),
-        selectedFriends: []
-    };
 
-    //save event info
-    sessionStorage.setItem("eventDraft", JSON.stringify(eventDraft));
-
-    //go to select friends page
-    window.location.href = "SelectFriends.html";
-}
-function displayEventTime() {
-    const startTime = document.getElementById("startTime").value;
-    const endTime = document.getElementById("endTime").value;
-
-    if (startTime && endTime) {
-        document.getElementById("eventTimeDisplay").textContent =
-            `${startTime} - ${endTime}`;
-    }
-}
 
 /*=================================================================
 Friend selection: selectFriends, displayFriends, updateSelectedCount,
 continueToConfirmation
 ===================================================================*/
-function selectFriends() {
-    window.location.href = "SelectFriends.html";
-}
-function displayFriends() {
-
-}
-
-function updateSelectedCount() {
-    document.getElementById("selectedCount").textContent =
-        selectedFriends.length + " friends selected";
-
-    document.getElementById("continueButton").disabled =
-        selectedFriends.length === 0;
-}
-function continueToConfirmation() {
-    if (selectedFriends.length === 0) {
-        alert("Please select at least one friend.");
-        return;
-    }
-    //retrieve existing event details
-    let eventDraft = JSON.parse(sessionStorage.getItem("eventDraft") || "{}");
-
-    //save selected friends to event 
-    eventDraft.selectedFriends = selectedFriends;
-    sessionStorage.setItem("eventDraft", JSON.stringify(eventDraft));
-
-    //go to confirmation page
-    window.location.href = "ConfirmInvites.html"
-}
-//only run friend selection if the user is on the select friends page
-if (document.getElementById("friendsList")) {
-    displayFriends();
-}
 
 /*=================================================================
 Event confirmation: displaySelectedFriends, displayEventDetails,
