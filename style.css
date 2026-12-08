@@ -193,7 +193,7 @@ main {
 }
 .top-bar-header h2 {
     margin: 0;
-    font-size: 48px;
+    font-size: 24px;
 }
 /*Search*/
 .search-container {
@@ -785,7 +785,7 @@ body[data-require-auth="true"].is-authenticated .app {
         gap: 8px;
     }
     .home-screen .top-bar-header h2 {
-        font-size: 21px;
+        font-size: 36px;
     }
     .top-bar .top-buttons {
         gap: 8px;
@@ -879,10 +879,10 @@ body[data-require-auth="true"].is-authenticated .app {
         grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
         gap: 18px;
     }
-        #eventsList li {
-            padding: 22px;
-            border-radius: 24px;
-        }
+    #eventsList li {
+        padding: 22px;
+        border-radius: 24px;
+    }
     /* Map */
     #map {
         height: 500px;

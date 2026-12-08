@@ -49,35 +49,33 @@
 /* Event cards */
 #eventsList {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: 1fr;
     gap: 16px;
-    width: 100%;
     margin: 0;
     padding: 0;
+    list-style: none;
 }
 #eventsList li {
     width: 100%;
     min-width: 0;
     margin: 0;
-    padding: 20px;
-    list-style: none;
+    padding: 22px;
     border: 1px solid var(--border-color);
-    border-radius: 20px;
+    border-radius: 24px;
     background: var(--card-bg-color);
-    overflow-wrap: anywhere;
 }
 #eventsList li button.event-card-button {
     display: block;
     width: 100%;
-    min-height: 0;
+    min-height: 100px;
     margin: 0;
     padding: 0;
     border: none;
     background: transparent;
     color: var(--text-color);
-    font-size: 1.1rem;
+    font-size: 1.15rem;
     font-weight: 600;
-    line-height: 1.5;
+    line-height: 1.7;
     text-align: left;
     white-space: pre-line;
 }
@@ -203,9 +201,10 @@
     position: relative;
     margin-bottom: 24px;
     text-align: center;
+    width: 100%;
 }
 .friends-header h1 {
-    margin: 10px 0 4px;
+    margin: 35px;
     font-size: clamp(1.7rem, 3vw, 2.1rem);
 }
 .friends-header p {
@@ -213,9 +212,10 @@
     color: var(--secondary-text-color);
 }
 .friends-header .back-button {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
+    position: fixed;
+    left: 20px;
+    top: 20px;
+    z-index: 10;
 }
 /* Shared friend panels */
 .friends-panel {
@@ -237,31 +237,40 @@
 /* Add friend form */
 .friend-request-form {
     display: flex;
-    align-items: flex-end;
-    gap: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    width: 100%;
 }
 .friend-input-group {
-    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
     min-width: 0;
 }
 .friend-input-group label {
     display: block;
-    margin-bottom: 7px;
+    margin-bottom: 8px;
     font-weight: 600;
 }
 .friend-input-group input {
+    display: block;
     width: 100%;
     min-height: 48px;
+    box-sizing: border-box;
     padding: 12px;
     border: 1px solid var(--border-color);
     border-radius: 10px;
     background: var(--bg-color);
     color: var(--text-color);
 }
+/* refresh friends button */
 .friend-request-form button,
 .refresh-friends-button {
+    display: block;
+    width: 100%;
     min-height: 48px;
-    padding: 10px 20px;
+    padding: 12px 20px;
     border: none;
     border-radius: 10px;
     background: var(--primary-color);
@@ -270,7 +279,6 @@
     cursor: pointer;
 }
 .refresh-friends-button {
-    width: 100%;
     margin-top: 14px;
 }
 /* My friends heading */
@@ -280,9 +288,15 @@
     align-items: center;
     gap: 12px;
     margin-bottom: 18px;
+    text-align: left;
+}
+.friends-section-heading h2 {
+    margin: 0 0 8px;
+    text-align: left;
 }
 .friends-section-heading p {
-    margin-bottom: 0;
+    margin: 0;
+    text-align: left;
 }
 .friend-count {
     display: flex;
