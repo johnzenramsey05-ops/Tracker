@@ -11,26 +11,45 @@ const appScript = fs.readFileSync(
 
 function createApp(options = {}) {
     const elements = new Map();
-    const makeElement = () => ({
-        style: {},
-        value: "",
-        textContent: "",
-        hidden: false,
-        disabled: false,
-        handlers: {},
-        addEventListener(name, callback) {
-            this.handlers[name] = callback;
-        },
-        querySelector() {
-            return { disabled: false };
-        },
-        reset() {
-            this.wasReset = true;
-        },
-        focus() {
-            this.focused = true;
-        }
-    });
+    const makeElement = () => {
+        const classes = new Set();
+        return {
+            style: {},
+            value: "",
+            textContent: "",
+            hidden: false,
+            disabled: false,
+            children: [],
+            handlers: {},
+            classList: {
+                add(name) { classes.add(name); },
+                remove(name) { classes.delete(name); },
+                contains(name) { return classes.has(name); }
+            },
+            addEventListener(name, callback) {
+                this.handlers[name] = callback;
+            },
+            querySelector() {
+                return { disabled: false };
+            },
+            querySelectorAll() {
+                return this.children;
+            },
+            appendChild(child) {
+                this.children.push(child);
+                return child;
+            },
+            replaceChildren(...children) {
+                this.children = children;
+            },
+            reset() {
+                this.wasReset = true;
+            },
+            focus() {
+                this.focused = true;
+            }
+        };
+    };
 
     const standardElementIds = [
         "locationMessage",
@@ -52,6 +71,7 @@ function createApp(options = {}) {
         "forgotPasswordForm",
         "resetPasswordForm",
         "searchButton",
+        "searchContainer",
         "search-container",
         "searchInput",
         "createEventForm",

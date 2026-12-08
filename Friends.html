@@ -2,16 +2,18 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Friends</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="style1.css">
+    <script src="JavaScript.js" defer></script>
 </head>
-<body>
+<body data-require-auth="true">
     <div class="app friends-page">
         <main class="friends">
 
             <header class="friends-header">
-                <button class="back-button" onclick="history.back()">←Back</button>
+                <a class="back-button" href="HomePage.html">Back to Home</a>
                 <h1>Friends</h1>
                 <p>Connect with people you know</p>
             </header>
@@ -21,13 +23,15 @@
             <h2>Add Friends</h2>
             <p>Send a friend request using their username.</p>
 
-            <form id="friendRequestForm" class="friend-request-form">
+            <form id="friendForm" class="friend-request-form">
                 <div class="friend-input-group">
-                    <label for="friendUsername">Username</label>
+                    <label for="friendIdentity">Username or email</label>
                     <input type="text"
-                           id="friendUsername"
+                           id="friendIdentity"
                            name="username"
-                           placeholder="Enter username"
+                           maxlength="254"
+                           autocomplete="off"
+                           placeholder="Enter username or email"
                            required>
                 </div>
 
@@ -36,8 +40,9 @@
                 </button>
             </form>
 
+            <p id="friendsStatus" role="status" aria-live="polite"></p>
             <button type="button"
-                    id="refreshFriendsButton"
+                    id="refreshFriends"
                     class="refresh-friends-button">
                 Refresh Friends
             </button>
@@ -55,13 +60,10 @@
                 <span id="friendCount" class="friend-count">0</span>
             </div>
 
-            <div class="my-friends" id="myFriends">
-                <p>You haven't added any friends yet.</p>
-            </div>
+            <ul class="my-friends" id="myFriends" aria-live="polite"></ul>
 
         </section>
 
     </div>
-    <script src="JavaScript.js" defer></script>
 </body>
 </html>

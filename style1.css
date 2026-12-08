@@ -50,6 +50,7 @@
 #eventsList {
     display: grid;
     grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     gap: 16px;
     margin: 0;
     padding: 0;
@@ -63,19 +64,29 @@
     border: 1px solid var(--border-color);
     border-radius: 24px;
     background: var(--card-bg-color);
+    padding: 14px;
+    list-style: none;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    background: var(--bg-color);
+    overflow-wrap: anywhere;
 }
 #eventsList li button.event-card-button {
     display: block;
     width: 100%;
     min-height: 100px;
+    min-height: 72px;
     margin: 0;
     padding: 0;
-    border: none;
+    border: 0;
     background: transparent;
     color: var(--text-color);
     font-size: 1.15rem;
     font-weight: 600;
     line-height: 1.7;
+    font-size: clamp(1rem, 4vw, 1.3rem);
+    font-weight: 600;
+    line-height: 1.65;
     text-align: left;
     white-space: pre-line;
 }
@@ -109,28 +120,6 @@
     text-align: left;
     font-size: clamp(1.6rem, 2.5vw, 2.1rem);
 }
-/*my events*/
-#eventsList li {
-    margin: 0;
-    padding: 14px;
-    list-style: none;
-    border: 1px solid var(--border-color);
-    border-radius: 20px;
-    background: var(--bg-color);
-}
-#eventsList li button.event-card-button {
-    min-height: 72px;
-    margin: 0;
-    border: 0;
-    width: 100%;
-    background: transparent;
-    color: var(--text-color);
-    font-size: clamp(1rem, 4vw, 1.3rem);
-    font-weight: 600;
-    line-height: 1.65;
-    text-align: left;
-    white-space: pre-line;
-}
 .events-content{
     width: 100%;
     max-width: 1000px;
@@ -146,13 +135,6 @@
 .event-section > p {
     color: var(--secondary-text-color);
     margin-bottom: 20px;
-}
-/* phone */
-#eventsList {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-    gap: 16px;
-    width: 100%;
 }
 #eventsList .event-card {
     width: 100%;

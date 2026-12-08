@@ -165,12 +165,62 @@ test("home page displays the authenticated map, menu, and SOS controls", () => {
     assert.match(html, /onclick=["']toggleMenu\(\)["']/);
     assert.match(html, /onclick=["']SOS\(\)["']/);
     assert.match(html, /id=["']eventsList["']/);
-    assert.match(html, /onclick=["']goToCreateEvent\(\)["']/);
+    assert.match(html, /onclick=["']manageEvents\(\)["']/);
     assert.equal(typeof app.toggleMenu, "function");
     assert.equal(typeof app.SOS, "function");
-    assert.equal(typeof app.goToCreateEvent, "function");
-    app.goToCreateEvent();
-    assert.equal(app.window.location.href, "CreateEvent.html");
+    assert.equal(typeof app.manageEvents, "function");
+    app.manageEvents();
+    assert.equal(app.window.location.href, "ManageEvents.html");
+    assert.equal(typeof app.goToFriends, "function");
+    app.goToFriends();
+    assert.equal(app.window.location.href, "Friends.html");
+});
+
+test("Manage Events page links to the dedicated Create Event route", () => {
+    const html = loadPage("ManageEvents.html");
+    assert.match(html, /id=["']eventsList["']/);
+    assert.match(html, /window\.location\.href=['"]CreateEvent\.html['"]/);
+});
+
+test("friends page loads the signed-in user's friends and binds friend requests", async () => {
+    const html = loadPage("Friends.html");
+    assert.match(html, /data-require-auth=["']true["']/);
+    assert.match(html, /id=["']friendForm["']/);
+    assert.match(html, /id=["']friendIdentity["']/);
+    assert.match(html, /id=["']myFriends["']/);
+    assert.match(html, /id=["']friendCount["']/);
+
+    const requests = [];
+    const friend = { friendshipId: 31, username: "Jordan", status: "accepted" };
+    const { app, elements } = createApp({
+        existingElements: [
+            "myFriends", "friendCount", "friendsStatus", "friendForm", "friendIdentity",
+            "refreshFriends", "backendStatus"
+        ],
+        strictElements: true,
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return {
+                ok: true,
+                status: url === "/api/friends" && options.method === "POST" ? 201 : 200,
+                json: async () => url === "/api/friends" && options.method !== "POST"
+                    ? { friends: [friend] }
+                    : { status: "pending" }
+            };
+        }
+    });
+
+    await app.initializeBackendUI();
+    assert.equal(requests[0].url, "/api/friends");
+    assert.equal(elements.get("myFriends").children[0].textContent, "Jordan · Friend ");
+    assert.equal(elements.get("friendCount").textContent, "1");
+
+    elements.get("friendIdentity").value = "sam@example.com";
+    const form = elements.get("friendForm");
+    await form.handlers.submit({ preventDefault() {}, currentTarget: form });
+    const createRequest = requests.find(request => request.options.method === "POST");
+    assert.equal(createRequest.url, "/api/friends");
+    assert.deepEqual(JSON.parse(createRequest.options.body), { identity: "sam@example.com" });
 });
 
 test("dedicated create-event page binds and submits its form through the backend", async () => {
@@ -182,6 +232,7 @@ test("dedicated create-event page binds and submits its form through the backend
     ];
     for (const id of ids) assert.match(html, new RegExp(`id=["']${id}["']`));
     assert.match(html, /data-require-auth=["']true["']/);
+    assert.match(html, /<button type=["']submit["']>Create event<\/button>/i);
 
     const requests = [];
     const { app, elements } = createApp({
