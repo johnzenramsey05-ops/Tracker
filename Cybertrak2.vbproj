@@ -100,6 +100,7 @@
     <Content Include="CreateEvent.html" />
     <Content Include="DisplayName.html" />
     <Content Include="ForgotPassword.html" />
+    <Content Include="Friends.html" />
     <Content Include="HelpSupport.html" />
     <Content Include="HomePage.html" />
     <Content Include="JavaScript.js" />
