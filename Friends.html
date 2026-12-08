@@ -1,0 +1,67 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Friends</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style1.css">
+</head>
+<body>
+    <div class="app friends-page">
+        <main class="friends">
+
+            <header class="friends-header">
+                <button class="back-button" onclick="history.back()">←Back</button>
+                <h1>Friends</h1>
+                <p>Connect with people you know</p>
+            </header>
+        </main>
+
+        <section class="friends-panel">
+            <h2>Add Friends</h2>
+            <p>Send a friend request using their username.</p>
+
+            <form id="friendRequestForm" class="friend-request-form">
+                <div class="friend-input-group">
+                    <label for="friendUsername">Username</label>
+                    <input type="text"
+                           id="friendUsername"
+                           name="username"
+                           placeholder="Enter username"
+                           required>
+                </div>
+
+                <button type="submit" id="sendFriendRequest">
+                    Send Request
+                </button>
+            </form>
+
+            <button type="button"
+                    id="refreshFriendsButton"
+                    class="refresh-friends-button">
+                Refresh Friends
+            </button>
+
+        </section>
+
+        <section class="friends-panel my-friends-section">
+
+            <div class="friends-section-heading">
+                <div>
+                    <h2>My Friends</h2>
+                    <p>People you're connected with.</p>
+                </div>
+
+                <span id="friendCount" class="friend-count">0</span>
+            </div>
+
+            <div class="my-friends" id="myFriends">
+                <p>You haven't added any friends yet.</p>
+            </div>
+
+        </section>
+
+    </div>
+    <script src="JavaScript.js" defer></script>
+</body>
+</html>

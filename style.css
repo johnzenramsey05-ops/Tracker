@@ -116,6 +116,57 @@ main {
     background: transparent;
     border: 0;
 }
+.map-picker-status:empty {
+    display: none;
+}
+.map-picker-status {
+    margin: 10px 0 0;
+    color: var(--secondary-text-color);
+    font-size: 0.95rem;
+}
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+#eventBoundaryLabel {
+    margin: 0 0 12px;
+    color: var(--muted-text, #aab7c4);
+    font-size: 0.95rem;
+}
+/* Member pins on the map */
+.map-member-pin {
+    display: block;
+    width: 20px;
+    height: 20px;
+    margin: 3px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--member-marker-color);
+    box-shadow: 0 1px 5px rgb(0 0 0 / 55%);
+}
+.member-location-button {
+    display: inline-flex;
+    width: auto;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 5px 8px;
+    text-align: left;
+}
+.member-location-swatch {
+    display: inline-block;
+    flex: 0 0 14px;
+    width: 14px;
+    height: 14px;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    background: var(--member-marker-color);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 25%);
+}
 /*=========================================================================
                                 NAVIGATION 
                top-bar, search, inbox, hamburger menu, bottom nav
@@ -562,6 +613,15 @@ select {
     color: var(--text-color);
     border-color: var(--border-color);
 }
+/* I DONT KNOW, ASK JOHNZEN*/
+.backend-panel [hidden] {
+    display: none;
+}
+
+.app-view[hidden] {
+    display: none;
+}
+
 /*BACK BUTTON*/
 
 /*POPUP(LOOK AT LAST ONE)*/
@@ -710,21 +770,10 @@ body[data-require-auth="true"].is-authenticated .app {
     text-decoration: none;
 }
 /*=========================================================================
-                                EVENT PAGES 
-                          create event, invitations
-===========================================================================*/
-
-
-
-/*=========================================================================
-                            
-===========================================================================*/
-
-/*=========================================================================
                              RESPONSIVE DESIGN
-                           mobile, desktop layout 
+                           mobile, tablet, desktop
 ===========================================================================*/
-/*MOBILE*/
+/*MOBILE (improve) */
 @media (max-width: 430px) {
     .home-screen .app {
         padding: 16px 14px 110px;
@@ -765,161 +814,4 @@ body[data-require-auth="true"].is-authenticated .app {
         width: calc(100% - 24px);
         height: 72px;
     }
-}
-/* Home layout based on the shared desktop mockup. */
-.home-events-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.28fr);
-    gap: 22px;
-    align-items: stretch;
-}
-.home-events-column { 
-    min-width: 0; 
-
-}
-.home-quick-actions {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-around;
-    align-self: start;
-    min-height: 260px;
-    margin-top: 44px;
-    padding: 18px;
-    border: 1px solid var(--border-color);
-    border-radius: 24px;
-    background: var(--bg-color);
-}
-.home-quick-actions button {
-    min-height: 58px;
-    margin: 4px 0;
-    border: 0;
-    background: transparent;
-    color: var(--text-color);
-    font-size: clamp(1rem, 1.5vw, 1.35rem);
-    font-weight: 700;
-    text-align: left;
-}
-/* Profile screen layout */
-@media (max-width: 1100px) {
-    .profile-screen .profile-content {
-        grid-template-columns: repeat(3, minmax(220px, 1fr));
-        gap: 12px;
-    }
-    .profile-screen .profile-content > * + * { margin-left: 0; }
-    .profile-screen .profile-content > .settings-card { 
-        min-height: 360px; 
-    }
-}
-@media (max-width: 700px) {
-    .home-events-actions { grid-template-columns: 1fr; }
-    .home-quick-actions {
-        min-height: 0;
-        margin-top: 4px;
-        padding: 10px 16px;
-    }
-    .home-quick-actions button { min-height: 46px; }
-    .profile-screen .app { padding: 24px 16px 120px; }
-    .profile-screen .profile-content { grid-template-columns: 1fr; }
-    .profile-screen .profile-content > .settings-card{ min-height: 0; }
-    .profile-screen .profile-content h2 { min-height: 0; }
-}
-
-/* my event */
-.events-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin: 20px 0 10px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border-color);
-}
-.events-heading h2 {
-    margin: 0;
-    text-align: left;
-    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
-}
-
-/*my events*/
-#eventsList li {
-    margin: 12px 0;
-    padding: 16px;
-    list-style: none;
-    border: 1px solid var(--border-color);
-    border-radius: 24px;
-    background: var(--bg-color);
-}
-#eventsList li button.event-card-button {
-    min-height: 82px;
-    margin: 0;
-    border: 0;
-    background: transparent;
-    color: var(--text-color);
-    font-size: clamp(1.1rem, 2vw, 1.5rem);
-    font-weight: 600;
-    line-height: 1.65;
-    text-align: left;
-    white-space: pre-line;
-}
-
-.backend-panel [hidden] {
-    display: none;
-}
-.app-view[hidden] {
-    display: none;
-}
-.map-picker-status:empty {
-    display: none;
-}
-.map-picker-status {
-    margin: 10px 0 0;
-    color: var(--secondary-text-color);
-    font-size: 0.95rem;
-}
-.visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    white-space: nowrap;
-    clip-path: inset(50%);
-}
-
-#eventBoundaryLabel {
-    margin: 0 0 12px;
-    color: var(--muted-text, #aab7c4);
-    font-size: 0.95rem;
-}
-
-/* Member pins on the map */
-.map-member-pin {
-    display: block;
-    width: 20px;
-    height: 20px;
-    margin: 3px;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: var(--member-marker-color);
-    box-shadow: 0 1px 5px rgb(0 0 0 / 55%);
-}
-
-.member-location-button {
-    display: inline-flex;
-    width: auto;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 5px 8px;
-    text-align: left;
-}
-
-.member-location-swatch {
-    display: inline-block;
-    flex: 0 0 14px;
-    width: 14px;
-    height: 14px;
-    border: 1px solid #fff;
-    border-radius: 50%;
-    background: var(--member-marker-color);
-    box-shadow: 0 0 0 1px rgb(0 0 0 / 25%);
 }

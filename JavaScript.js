@@ -944,6 +944,9 @@ async function loadNotifications() {
         if (!(result.notifications || []).length) appendTextItem(list, "No notifications.");
     } catch (error) { setInboxStatus(error.message); }
 }
+/*======================================================================================
+Navigation: login, goToLogin,  logout
+ =======================================================================================*/
 //check login info
 // Submits account credentials and handles the authenticated session response.
 async function login() {
@@ -985,20 +988,48 @@ async function login() {
         button.disabled = false;
     }
 }
-function forgotPassword() {
-    window.location.href = "ForgotPassword.html";
+function goToLogin() {
+    window.location.href = "LoginPage.html";
 }
-function changePassword() {
-    window.location.href = "ChangePassword.html";
+// Ends the current authenticated.
+async function logout(event) {
+    if (event) {
+        event.preventDefault();
+    }
+
+    try {
+        if (!sessionCsrfToken) {
+            const sessionResponse = await fetch("/api/auth/me", {
+                credentials: "same-origin"
+            });
+            if (!sessionResponse.ok) {
+                window.location.replace("LoginPage.html");
+                return;
+            }
+            const session = await sessionResponse.json();
+            sessionCsrfToken = session.csrfToken || "";
+        }
+
+        const response = await fetch("/api/auth/logout", {
+            method: "POST",
+            headers: { "X-CSRF-Token": sessionCsrfToken },
+            credentials: "same-origin"
+        });
+        if (response.ok || response.status === 401) {
+            window.location.replace("LoginPage.html");
+            return;
+        }
+        window.alert("Could not sign out. Please try again.");
+    } catch {
+        window.alert("Could not reach CyberTrak. Check your connection and try again.");
+    }
 }
-//from login page to create account page
-// Navigates to the account creation page.
+/*======================================================================================
+Account functions: create account, forgot password, change password, send reset email
+=======================================================================================*/
+//from login page to create account page. Navigates to the account creation page.
 function goToCreateAccount() {
     window.location.href = "CreateAccount.html";
-}
-
-function goToCreateEvent() {
-    window.location.href = "CreateEvent.html";
 }
 async function createAccount() {
     const userName = document.getElementById("userName").value;
@@ -1024,7 +1055,7 @@ async function createAccount() {
         return;
     }
 
-    const submitButton = document.querySelector(".primary-butoon");
+    const submitButton = document.querySelector(".primary-button");
     submitButton.disabled = true;
     message.textContent = "Creating your account...";
 
@@ -1062,35 +1093,15 @@ async function createAccount() {
         submitButton.disabled = false;
     }
 }
-function goToLogin() {
-    window.location.href = "LoginPage.html";
+function forgotPassword() {
+    window.location.href = "ForgotPassword.html";
 }
-
-function openSearch() {
-    document.getElementById("searchButton").style.display = "none";
-
-    const container = document.getElementById("search-container");
-    container.style.display = "flex";
-
-    document.getElementById("searchInput").focus();
+function changePassword() {
+    window.location.href = "ChangePassword.html";
 }
-function closeSearch() {
-
-    document.getElementById("search-container").style.display = "none";
-    document.getElementById("searchInput").value = "";
-
-    document.getElementById("searchButton").style.display = "flex";
-}
-//the menu button toggles the menu options to show or hide
-/*function toggleMenu() {
-    const menuOptions = document.getElementById("menuOptions");
-    menuOptions.style.display = menuOptions.style.display === "block" ? "none" : "block";
-}
-*/
-
-// Request a one-time password reset link without revealing whether an account exists.
-// Requests a password-reset email without revealing whether an account exists.
-// Requests a password-reset email without revealing whether the account exists.
+/* Request a one-time password reset link without revealing whether an account exists.
+Requests a password-reset email without revealing whether an account exists.
+Requests a password-reset email without revealing whether the account exists.*/
 async function sendResetEmail() {
     const email = document.getElementById("resetEmail").value.trim();
     const message = document.getElementById("resetMessage");
@@ -1120,7 +1131,6 @@ async function sendResetEmail() {
         if (button) button.disabled = false;
     }
 }
-
 async function completePasswordReset() {
     const message = document.getElementById("resetPasswordMessage");
     const form = document.getElementById("resetPasswordForm");
@@ -1162,14 +1172,30 @@ async function completePasswordReset() {
     }
 }
 /*=================================================================
-Search: openSearch & closeSearch                           
+Search: open search & close search                           
 ===================================================================*/
+function openSearch() {
+    document.getElementById("searchButton").style.display = "none";
 
+    const container = document.getElementById("search-container");
+    container.style.display = "flex";
+
+    document.getElementById("searchInput").focus();
+}
+function closeSearch() {
+
+    document.getElementById("search-container").style.display = "none";
+    document.getElementById("searchInput").value = "";
+
+    document.getElementById("searchButton").style.display = "flex";
+}
 /*=================================================================
-Event creation: createEvent, saveEventDetails, displayEventTime
+Event creation: manageEvents, saveEventDetails, displayEventTime
 //deleteEvent, leaveEvent, inviteFriend
 ===================================================================*/
-
+function manageEvents() {
+    window.location.href = "ManageEvents.html";
+}
 
 /*=================================================================
 Friend selection: selectFriends, displayFriends, updateSelectedCount,
@@ -1278,7 +1304,6 @@ Appearance: applyAppearance, updateAutoTheme
 const appearanceOptions = document.querySelectorAll(
     'input[name="appearance"]'
 );
-
 function applyAppearance(mode) {
     const root = document.documentElement;
 
@@ -1298,7 +1323,6 @@ function applyAppearance(mode) {
         root.setAttribute("data-theme", mode);
     }
 }
-
 function updateAutoTheme() {
     const hour = new Date().getHours();
 
@@ -1310,7 +1334,6 @@ function updateAutoTheme() {
         isDaytime ? "light" : "dark"
     );
 }
-
 // Update theme when a setting is selected
 appearanceOptions.forEach(option => {
     option.addEventListener("change", () => {
@@ -1324,7 +1347,6 @@ appearanceOptions.forEach(option => {
         }
     });
 });
-
 // Follow system theme changes in real time
 const systemTheme = window.matchMedia(
     "(prefers-color-scheme: dark)"
@@ -1335,19 +1357,16 @@ systemTheme.addEventListener("change", () => {
         applyAppearance("system");
     }
 });
-
 // Load the saved preference
 const savedMode = localStorage.getItem("appearance") || "system";
 
 const selectedOption = document.querySelector(
     `input[name="appearance"][value="${savedMode}"]`
 );
-
 if (selectedOption) {
     selectedOption.checked = true;
 }
 applyAppearance(savedMode);
-
 // Recheck auto scheduling when the page becomes active
 document.addEventListener("visibilitychange", () => {
     if (
@@ -1357,42 +1376,6 @@ document.addEventListener("visibilitychange", () => {
         updateAutoTheme();
     }
 });
-/*appearance ends here */
-
-
-// Ends the current authenticated or demo session.
-async function logout(event) {
-    if (event) {
-        event.preventDefault();
-    }  
-
-    try {
-        if (!sessionCsrfToken) {
-            const sessionResponse = await fetch("/api/auth/me", {
-                credentials: "same-origin"
-            });
-            if (!sessionResponse.ok) {
-                window.location.replace("LoginPage.html");
-                return;
-            }
-            const session = await sessionResponse.json();
-            sessionCsrfToken = session.csrfToken || "";
-        }
-
-        const response = await fetch("/api/auth/logout", {
-            method: "POST",
-            headers: { "X-CSRF-Token": sessionCsrfToken },
-            credentials: "same-origin"
-        });
-        if (response.ok || response.status === 401) {
-            window.location.replace("LoginPage.html");
-            return;
-        }
-        window.alert("Could not sign out. Please try again.");
-    } catch {
-        window.alert("Could not reach CyberTrak. Check your connection and try again.");
-    }
-}
 
 /*=================================================================
 Location: intializeMap, setVenueCoordinatesFromMap, getLocation,

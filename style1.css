@@ -1,4 +1,43 @@
 /*=========================================================================
+                            HOME PAGE
+
+===========================================================================*/
+/* Home layout based on the shared desktop mockup. */
+.home-events-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.28fr);
+    gap: 22px;
+    align-items: stretch;
+}
+.home-events-column { 
+    min-width: 0; 
+
+}
+.home-quick-actions {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-self: start;
+    min-height: 260px;
+    margin-top: 44px;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    background: var(--bg-color);
+}
+.home-quick-actions button {
+    min-height: 58px;
+    margin: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font-size: clamp(1rem, 1.5vw, 1.35rem);
+    font-weight: 700;
+    text-align: left;
+}
+
+
+/*=========================================================================
                             PROFILE & SETTINGS
    profile, settings, notifications, parent/guardian,toggle, appearance
 ===========================================================================*/
@@ -46,6 +85,30 @@
 .profile-link:hover .profile-card,
 a.settings-row:hover {
     background-color: var(--hover-color);
+}
+/* Profile screen layout */
+@media (max-width: 1100px) {
+    .profile-screen .profile-content {
+        grid-template-columns: repeat(3, minmax(220px, 1fr));
+        gap: 12px;
+    }
+    .profile-screen .profile-content > * + * { margin-left: 0; }
+    .profile-screen .profile-content > .settings-card { 
+        min-height: 360px; 
+    }
+}
+@media (max-width: 700px) {
+    .home-events-actions { grid-template-columns: 1fr; }
+    .home-quick-actions {
+        min-height: 0;
+        margin-top: 4px;
+        padding: 10px 16px;
+    }
+    .home-quick-actions button { min-height: 46px; }
+    .profile-screen .app { padding: 24px 16px 120px; }
+    .profile-screen .profile-content { grid-template-columns: 1fr; }
+    .profile-screen .profile-content > .settings-card{ min-height: 0; }
+    .profile-screen .profile-content h2 { min-height: 0; }
 }
 /* SETTINGS CARD */
 .settings-card {
@@ -211,12 +274,106 @@ a.settings-row:hover {
                                 EVENTS
           my events, create event, selects friends, confirm invite
 ===========================================================================*/
+/* MY EVENT */
+.events-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 20px 0 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-color);
+}
+.events-heading h2 {
+    margin: 0;
+    text-align: left;
+    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+}
+/*my events*/
+#eventsList li {
+    margin: 12px 0;
+    padding: 16px;
+    list-style: none;
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    background: var(--bg-color);
+}
+#eventsList li button.event-card-button {
+    min-height: 82px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font-size: clamp(1.1rem, 2vw, 1.5rem);
+    font-weight: 600;
+    line-height: 1.65;
+    text-align: left;
+    white-space: pre-line;
+}
+.events-content{
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+.event-section{
+    margin-bottom: 30px;
+}
+.event-section h2 {
+    text-align: left;
+    margin-bottom: 8px;
+}
 
+.event-section > p {
+    color: var(--secondary-text-color);
+    margin-bottom: 20px;
+}
 
+#eventsList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
 
+#eventsList .event-card {
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--card-color);
+}
 
+.create-event-section {
+    margin-top: 30px;
+    padding: 24px;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    text-align: center;
+}
 
+.create-event-section button {
+    width: 100%;
+    max-width: 400px;
+    min-height: 52px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 12px;
+    background: var(--primary-color);
+    color: var(--text-color);
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+}
 
+/* Mobile */
+@media (max-width: 700px) {
+
+    #eventsList {
+        grid-template-columns: 1fr;
+    }
+
+    .create-event-section {
+        padding: 18px;
+    }
+}
 /*=========================================================================
                             
 ===========================================================================*/

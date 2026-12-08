@@ -1,10 +1,43 @@
 ﻿<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Manage Events</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style1.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 </head>
-<body>
+<body data-require-auth="true">
+    <div class="app events-page">
 
+        <header class="form-buttons">
+            <a class="back-button" href="HomePage.html">Back to Home</a>
+            <h1>Events</h1>
+        </header>
+
+        <main class="events-content">
+            <!-- my events -->
+            <section class="event-section">
+                <h2>My Events</h2>
+                <div id="eventsList">
+                    <!-- events created, hosted by the user, events joined or invited -->
+                </div>
+
+            </section>
+            <!-- create event -->
+            <section class="create-event-section">
+                <h2> Want to plan something?</h2>
+                <p> Create a new event and invite your friends!</p>
+
+                <button type="button" onclick="window.location.href='CreateEvent.html'">
+                    Create Event
+                </button>
+            </section>
+        </main>      
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="JavaScript.js" defer></script>
 </body>
 </html>
