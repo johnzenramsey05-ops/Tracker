@@ -64,7 +64,6 @@
     border-radius: 24px;
     background: var(--card-bg-color);
     list-style: none;
-    background: var(--bg-color);
     overflow-wrap: anywhere;
 }
 #eventsList li button.event-card-button {
