@@ -2,46 +2,70 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Create Event</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="style1.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 </head>
-<body>
+<body data-require-auth="true">
     <div class="app create-event-page">
         <header class="form-buttons">
-            <button class="back-button" onclick="history.back()">←Back</button>
-            <h2>Create Event</h2>
+            <a class="back-button" href="HomePage.html">Back to Home</a>
+            <h1>Create Event</h1>
         </header>
 
         <form id="createEventForm">
-            <p>Fill in the details below to create a new event.</p>
+            <p>Create a temporary event for your group. Members can opt in to share their location
+                after they join.</p>
+            <label for="eventName">Event name</label>
+            <input type="text" id="eventName" maxlength="100" required>
 
-            <label for="eventName">Event Name </label>
-            <input type="text" id="eventName"
-                   placeholder="Example: Team Meeting" required>
+            <label for="eventDescription">Description</label>
+            <textarea id="eventDescription" maxlength="255"></textarea>
 
-            <label for="eventDate">Event Date:</label>
+            <label for="eventDate">Date</label>
             <input type="date" id="eventDate" required>
 
-            <div class="time-row">
-                <div class="time-field">
-                    <label for="startTime">Start Time:</label>
-                    <input type="time" id="startTime" value="19:30" required>
-                </div>
+            <label for="eventTime">Start time</label>
+            <input type="time" id="eventTime" required>
 
-                <div class="time-field">
-                    <label for="endTime">End Time:</label>
-                    <input type="time" id="endTime" value="23:30" required>
-                </div>
-            </div>
+            <label for="eventDurationHours">Duration (hours)</label>
+            <input type="number" id="eventDurationHours" min="0.5" max="72" step="0.5" value="3" required>
 
-            <label for="eventLocation">Event Location </label>
-            <input type="text" id="eventLocation"
-                   placeholder="Rafter's Bar" required>
+            <label for="eventRadius">Group boundary radius (meters)</label>
+            <input type="number" id="eventRadius" min="1" max="100000" value="100" required>
 
-            <button type="button" onclick="saveEventDetails()">Select Friends</button>
+            <fieldset>
+                <legend>Venue (optional; provide a name when adding venue details)</legend>
+                <label for="eventVenueName">Venue name</label>
+                <input type="text" id="eventVenueName" maxlength="100">
+
+                <label for="eventVenueAddress">Address</label>
+                <input type="text" id="eventVenueAddress" maxlength="150">
+
+                <label for="eventVenueLatitude">Latitude</label>
+                <input type="number" id="eventVenueLatitude" min="-90" max="90" step="any">
+
+                <label for="eventVenueLongitude">Longitude</label>
+                <input type="number" id="eventVenueLongitude" min="-180" max="180" step="any">
+
+                <button id="chooseVenueOnMap" type="button">Choose coordinates on map</button>
+                <small>Address lookup powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a>.</small>
+            </fieldset>
+
+            <button type="submit">Create event</button>
         </form>
+
+        <p id="venuePickerStatus" class="map-picker-status" role="status" aria-live="polite"></p>
+        <p id="backendStatus" role="status" aria-live="polite"></p>
+        <main class="map-page">
+            <h2>Choose venue coordinates</h2>
+            <p>Use the map to set the venue location, or enter coordinates above.</p>
+            <div id="map" role="region" aria-label="Map for choosing the event venue"></div>
+        </main>
     </div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="JavaScript.js" defer></script>
 </body>
 </html>

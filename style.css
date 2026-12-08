@@ -531,7 +531,8 @@ button {
 .profile-screen .settings-row { padding: 14px 0; }
 .profile-screen .bottom-nav { max-width: 500px; }
 /*INPUT*/
-input {
+input,
+textarea {
     width: 100%;
     padding: 12px;
     font-family: 'Times New Roman',serif;
@@ -541,7 +542,8 @@ input {
     background-color: var(--bg-color);
     color: var(--text-color);
 }
-input:focus {
+input:focus,
+textarea:focus {
     outline: none;
     border: 2px solid #A2DAE0;
 }

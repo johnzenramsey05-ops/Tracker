@@ -165,16 +165,72 @@ test("home page displays the authenticated map, menu, and SOS controls", () => {
     assert.match(html, /onclick=["']toggleMenu\(\)["']/);
     assert.match(html, /onclick=["']SOS\(\)["']/);
     assert.match(html, /id=["']eventsList["']/);
-    assert.match(html, /id=["']createEventForm["']/);
-    assert.match(html, /id=["']eventVenueLatitude["']/);
-    assert.match(html, /id=["']eventVenueLongitude["']/);
-    assert.match(html, /id=["']eventDurationHours["']/);
-    assert.match(html, /id=["']chooseVenueOnMap["']/);
-    assert.match(html, /id=["']startLocationSharing["']/);
-    assert.match(html, /id=["']eventMessages["']/);
-    assert.match(html, /id=["']eventPolls["']/);
+    assert.match(html, /onclick=["']goToCreateEvent\(\)["']/);
     assert.equal(typeof app.toggleMenu, "function");
     assert.equal(typeof app.SOS, "function");
+    assert.equal(typeof app.goToCreateEvent, "function");
+    app.goToCreateEvent();
+    assert.equal(app.window.location.href, "CreateEvent.html");
+});
+
+test("dedicated create-event page binds and submits its form through the backend", async () => {
+    const html = loadPage("CreateEvent.html");
+    const ids = [
+        "createEventForm", "eventName", "eventDescription", "eventDate", "eventTime",
+        "eventDurationHours", "eventRadius", "eventVenueName", "eventVenueAddress",
+        "eventVenueLatitude", "eventVenueLongitude", "chooseVenueOnMap", "backendStatus"
+    ];
+    for (const id of ids) assert.match(html, new RegExp(`id=["']${id}["']`));
+    assert.match(html, /data-require-auth=["']true["']/);
+
+    const requests = [];
+    const { app, elements } = createApp({
+        existingElements: ids,
+        strictElements: true,
+        fetch: async (url, options) => {
+            requests.push({ url, options });
+            return { ok: true, status: 201, json: async () => ({ eventId: 42 }) };
+        }
+    });
+    await app.initializeBackendUI();
+
+    const values = {
+        eventName: "Campus meetup",
+        eventDescription: "After class",
+        eventDate: "2026-12-10",
+        eventTime: "18:30",
+        eventDurationHours: "2",
+        eventRadius: "350",
+        eventVenueName: "",
+        eventVenueAddress: "",
+        eventVenueLatitude: "",
+        eventVenueLongitude: ""
+    };
+    for (const [id, value] of Object.entries(values)) elements.get(id).value = value;
+
+    const form = elements.get("createEventForm");
+    await form.handlers.submit({ preventDefault() {}, currentTarget: form });
+
+    assert.equal(requests[0].url, "/api/events");
+    assert.equal(requests[0].options.method, "POST");
+    assert.equal(JSON.parse(requests[0].options.body).eventName, "Campus meetup");
+    assert.equal(app.window.location.href, "HomePage.html?eventId=42");
+});
+
+test("home selects the event ID returned by the create-event route", async () => {
+    const { app } = createApp({
+        existingElements: ["eventsList"],
+        strictElements: true,
+        search: "?eventId=42"
+    });
+    let selectedEventId = null;
+    app.refreshEvents = async eventId => {
+        selectedEventId = eventId;
+    };
+
+    await app.initializeBackendUI();
+
+    assert.equal(selectedEventId, 42);
 });
 
 test("home, events, and friends are separate views while inbox opens over home", () => {

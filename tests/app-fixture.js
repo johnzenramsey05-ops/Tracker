@@ -32,7 +32,7 @@ function createApp(options = {}) {
         }
     });
 
-    for (const id of [
+    const standardElementIds = [
         "locationMessage",
         "userName",
         "firstName",
@@ -67,7 +67,8 @@ function createApp(options = {}) {
         "eventVenueLongitude",
         "venuePickerStatus",
         "eventBoundaryLabel"
-    ]) {
+    ];
+    for (const id of options.existingElements || standardElementIds) {
         elements.set(id, makeElement());
     }
 
@@ -81,6 +82,7 @@ function createApp(options = {}) {
         },
         hidden: false,
         getElementById(id) {
+            if (options.strictElements && !elements.has(id)) return null;
             if (!elements.has(id)) {
                 elements.set(id, makeElement());
             }

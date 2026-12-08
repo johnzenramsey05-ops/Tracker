@@ -1,4 +1,4 @@
-/* exported login, forgotPassword, changePassword, goToCreateAccount, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing */
+/* exported login, forgotPassword, changePassword, goToCreateAccount, goToCreateEvent, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing */
 let sessionCsrfToken = "";
 let selectedEventId = null;
 let selectedEvent = null;
@@ -92,10 +92,18 @@ function appendTextItem(list, text) {
 
 async function initializeBackendUI() {
     const homePage = document.getElementById("eventsList");
-    if (homePage) {
+    const createEventPage = document.getElementById("createEventForm");
+    if (createEventPage) {
         bindHomeForms();
         initializeMap();
-        await refreshEvents();
+    }
+    if (homePage) {
+        initializeMap();
+        const requestedEventId = Number(new URLSearchParams(window.location.search).get("eventId"));
+        const eventIdToSelect = Number.isSafeInteger(requestedEventId) && requestedEventId > 0
+            ? requestedEventId
+            : null;
+        await refreshEvents(eventIdToSelect);
         if (window.location.hash === "#sos") {
             window.history?.replaceState?.(null, "", "HomePage.html");
             SOS();
@@ -254,6 +262,10 @@ function bindHomeForms() {
             form.reset();
             lastGeocodedVenueAddress = "";
             setBackendStatus("Event created.");
+            if (!document.getElementById("eventsList")) {
+                window.location.href = `HomePage.html?eventId=${encodeURIComponent(result.eventId)}`;
+                return;
+            }
             await refreshEvents(result.eventId);
         } catch (error) {
             setBackendStatus(error.message);
@@ -336,7 +348,12 @@ function bindHomeForms() {
         }
         venuePickerActive = true;
         if (status) status.textContent = "Click the venue on the map to set its coordinates.";
-        showAppTab("home");
+        const homeView = document.getElementById("homeView");
+        if (homeView) {
+            showAppTab("home");
+        } else {
+            document.getElementById("map")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        }
     });
     document.getElementById("startLocationSharing")?.addEventListener("click", () => {
         if (selectedEventId) shareEventLocation(selectedEventId);
@@ -978,6 +995,10 @@ function changePassword() {
 // Navigates to the account creation page.
 function goToCreateAccount() {
     window.location.href = "CreateAccount.html";
+}
+
+function goToCreateEvent() {
+    window.location.href = "CreateEvent.html";
 }
 async function createAccount() {
     const userName = document.getElementById("userName").value;
