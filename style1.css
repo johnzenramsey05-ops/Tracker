@@ -50,7 +50,6 @@
 #eventsList {
     display: grid;
     grid-template-columns: 1fr;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     gap: 16px;
     margin: 0;
     padding: 0;
@@ -64,10 +63,7 @@
     border: 1px solid var(--border-color);
     border-radius: 24px;
     background: var(--card-bg-color);
-    padding: 14px;
     list-style: none;
-    border: 1px solid var(--border-color);
-    border-radius: 20px;
     background: var(--bg-color);
     overflow-wrap: anywhere;
 }
@@ -75,18 +71,14 @@
     display: block;
     width: 100%;
     min-height: 100px;
-    min-height: 72px;
     margin: 0;
     padding: 0;
-    border: 0;
+    border: none;
     background: transparent;
     color: var(--text-color);
     font-size: 1.15rem;
     font-weight: 600;
     line-height: 1.7;
-    font-size: clamp(1rem, 4vw, 1.3rem);
-    font-weight: 600;
-    line-height: 1.65;
     text-align: left;
     white-space: pre-line;
 }
