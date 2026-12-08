@@ -1175,19 +1175,18 @@ async function completePasswordReset() {
 Search: open search & close search                           
 ===================================================================*/
 function openSearch() {
-    document.getElementById("searchButton").style.display = "none";
+    const container = document.getElementById("searchContainer");
+    const searchInput = document.getElementById("searchInput");
 
-    const container = document.getElementById("search-container");
-    container.style.display = "flex";
-
-    document.getElementById("searchInput").focus();
+    container.classList.add("active");
+    searchInput.focus();
 }
 function closeSearch() {
+    const container = document.getElementById("searchContainer");
+    const searchInput = document.getElementById("searchInput");
 
-    document.getElementById("search-container").style.display = "none";
-    document.getElementById("searchInput").value = "";
-
-    document.getElementById("searchButton").style.display = "flex";
+    container.classList.remove("active");
+    searchInput.value = "";
 }
 /*=================================================================
 Event creation: manageEvents, saveEventDetails, displayEventTime

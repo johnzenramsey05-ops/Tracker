@@ -1,42 +1,341 @@
 /*=========================================================================
                             HOME PAGE
-
 ===========================================================================*/
-/* Home layout based on the shared desktop mockup. */
-.home-events-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.28fr);
-    gap: 22px;
-    align-items: stretch;
+/* Main homepage layout */
+.home-screen .app {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    min-height: 100vh;
+    padding: 24px 28px 120px;
 }
-.home-events-column { 
-    min-width: 0; 
-
-}
-.home-quick-actions {
+/* Header */
+.home-screen .top-bar {
     display: flex;
-    flex-direction: column;
-    justify-content: space-around;
-    align-self: start;
-    min-height: 260px;
-    margin-top: 44px;
-    padding: 18px;
-    border: 1px solid var(--border-color);
-    border-radius: 24px;
-    background: var(--bg-color);
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 12px 0;
 }
-.home-quick-actions button {
-    min-height: 58px;
-    margin: 4px 0;
-    border: 0;
-    background: transparent;
-    color: var(--text-color);
-    font-size: clamp(1rem, 1.5vw, 1.35rem);
-    font-weight: 700;
+.home-screen .top-bar-header {
+    margin-right: auto;
+}
+.home-screen .top-bar-header h2 {
+    margin: 0;
     text-align: left;
 }
-
-
+/* Events and map use the full content width */
+.home-events-actions {
+    display: block;
+    width: 100%;
+}
+.home-events-column {
+    width: 100%;
+    min-width: 0;
+}
+/* My Events heading */
+.event-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.event-header h2 {
+    margin: 0;
+    text-align: left;
+    font-size: 1.8rem;
+}
+/* Event cards */
+#eventsList {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+#eventsList li {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 20px;
+    list-style: none;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    background: var(--card-bg-color);
+    overflow-wrap: anywhere;
+}
+#eventsList li button.event-card-button {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-color);
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: left;
+    white-space: pre-line;
+}
+/* Home map */
+.home-screen #map {
+    display: block;
+    width: 100%;
+    height: 480px;
+    margin-top: 20px;
+    border-radius: 18px;
+    overflow: hidden;
+}
+/*=========================================================================
+                                EVENTS
+       my events, friends, create event, selects friends, confirm invite
+===========================================================================*/
+/* MY EVENT */
+.events-heading {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 16px 0 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+    box-sizing: border-box;
+}
+.events-heading h2 {
+    margin: 0;
+    text-align: left;
+    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+}
+/*my events*/
+#eventsList li {
+    margin: 0;
+    padding: 14px;
+    list-style: none;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    background: var(--bg-color);
+}
+#eventsList li button.event-card-button {
+    min-height: 72px;
+    margin: 0;
+    border: 0;
+    width: 100%;
+    background: transparent;
+    color: var(--text-color);
+    font-size: clamp(1rem, 4vw, 1.3rem);
+    font-weight: 600;
+    line-height: 1.65;
+    text-align: left;
+    white-space: pre-line;
+}
+.events-content{
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+.event-section{
+    margin-bottom: 30px;
+}
+.event-section h2 {
+    text-align: left;
+    margin-bottom: 8px;
+}
+.event-section > p {
+    color: var(--secondary-text-color);
+    margin-bottom: 20px;
+}
+/* phone */
+#eventsList {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+    width: 100%;
+}
+#eventsList .event-card {
+    width: 100%;
+    min-width: 0;
+    min-height: 150px;
+    padding: 20px;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    background: var(--card-bg-color);
+    overflow-wrap: anywhere;
+}
+.create-event-section {
+    margin-top: 24px;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    text-align: center;
+}
+.create-event-section button {
+    width: 100%;
+    max-width: 400px;
+    min-height: 52px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 12px;
+    background: var(--button-bg-color);
+    color: var(--text-color);
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+/* FRIENDS */
+.friends-page {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 16px 14px calc(120px + env(safe-area-inset-bottom));
+}
+.friends {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+}
+/* Header */
+.friends-header {
+    position: relative;
+    margin-bottom: 24px;
+    text-align: center;
+}
+.friends-header h1 {
+    margin: 10px 0 4px;
+    font-size: clamp(1.7rem, 3vw, 2.1rem);
+}
+.friends-header p {
+    margin: 0;
+    color: var(--secondary-text-color);
+}
+.friends-header .back-button {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+}
+/* Shared friend panels */
+.friends-panel {
+    margin-bottom: 16px;
+    padding: 18px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--card-bg-color);
+}
+.friends-panel h2 {
+    margin: 0 0 8px;
+    font-size: 1.3rem;
+}
+.friends-panel > p,
+.friends-section-heading p {
+    margin: 0 0 18px;
+    color: var(--secondary-text-color);
+}
+/* Add friend form */
+.friend-request-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+}
+.friend-input-group {
+    flex: 1;
+    min-width: 0;
+}
+.friend-input-group label {
+    display: block;
+    margin-bottom: 7px;
+    font-weight: 600;
+}
+.friend-input-group input {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-color);
+    color: var(--text-color);
+}
+.friend-request-form button,
+.refresh-friends-button {
+    min-height: 48px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary-color);
+    color: var(--text-color);
+    font-weight: 600;
+    cursor: pointer;
+}
+.refresh-friends-button {
+    width: 100%;
+    margin-top: 14px;
+}
+/* My friends heading */
+.friends-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.friends-section-heading p {
+    margin-bottom: 0;
+}
+.friend-count {
+    display: flex;
+    min-width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 9px;
+    border-radius: 50%;
+    background: var(--primary-color);
+    color: var(--text-color);
+    font-weight: 700;
+}
+/* Individual friend cards */
+#myFriends {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+#myFriends .friend-card,
+#myFriends li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin: 0;
+    padding: 14px 16px;
+    list-style: none;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--bg-color);
+}
+#myFriends .friend-card button,
+#myFriends li button {
+    flex-shrink: 0;
+    width: auto;
+    min-height: 38px;
+    margin: 0;
+    padding: 8px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    background: var(--card-color);
+    color: var(--text-color);
+    font-weight: 600;
+    cursor: pointer;
+}
+/* Empty friends message */
+#myFriends > p {
+    padding: 18px;
+    margin: 0;
+    color: var(--secondary-text-color);
+    text-align: center;
+}
 /*=========================================================================
                             PROFILE & SETTINGS
    profile, settings, notifications, parent/guardian,toggle, appearance
@@ -86,43 +385,6 @@
 a.settings-row:hover {
     background-color: var(--hover-color);
 }
-/* Profile tablet
-@media (max-width: 1000px) {
-    .profile-screen .profile-content {
-        grid-template-columns: repeat(2,minmax(0, 1fr));
-        gap: 16px;
-    }
-    .profile-screen .profile-content > * + * { 
-        margin-left: 0; 
-    }
-    .profile-screen .profile-content > .settings-card { 
-        min-height: 360px; 
-    }
-}
-@media (max-width: 700px) {
-    .home-events-actions { grid-template-columns: 1fr; }
-    .home-quick-actions {
-        min-height: 0;
-        margin-top: 4px;
-        padding: 10px 16px;
-    }
-    .home-quick-actions button { 
-        min-height: 46px; 
-    }
-    .profile-screen .app { 
-        padding: 24px 16px 120px; 
-    }
-    .profile-screen .profile-content { 
-        grid-template-columns: 1fr; 
-    }
-    .profile-screen .profile-content > .settings-card{ 
-        min-height: 0; 
-    }
-    .profile-screen .profile-content h2 { 
-        min-height: 0;
-    }
-}
-     */
 /* SETTINGS CARD */
 .settings-card {
     background-color: var(--card-bg-color);
@@ -283,333 +545,6 @@ a.settings-row:hover {
     color: var(--text-color);
     border-color: var(--border-color);
 }
-/*=========================================================================
-                                EVENTS
-       my events, friends, create event, selects friends, confirm invite
-===========================================================================*/
-/* MY EVENT */
-.events-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 16px 0 10px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--border-color);
-}
-.events-heading h2 {
-    margin: 0;
-    text-align: left;
-    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
-}
-/*my events*/
-#eventsList li {
-    margin: 0;
-    padding: 14px;
-    list-style: none;
-    border: 1px solid var(--border-color);
-    border-radius: 20px;
-    background: var(--bg-color);
-}
-#eventsList li button.event-card-button {
-    min-height: 72px;
-    margin: 0;
-    border: 0;
-    width: 100%;
-    background: transparent;
-    color: var(--text-color);
-    font-size: clamp(1rem, 4vw, 1.3rem);
-    font-weight: 600;
-    line-height: 1.65;
-    text-align: left;
-    white-space: pre-line;
-}
-.events-content{
-    width: 100%;
-    max-width: 1000px;
-    margin: 0 auto;
-}
-.event-section{
-    margin-bottom: 30px;
-}
-.event-section h2 {
-    text-align: left;
-    margin-bottom: 8px;
-}
-.event-section > p {
-    color: var(--secondary-text-color);
-    margin-bottom: 20px;
-}
-/* phone */
-#eventsList {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 14px;
-}
-#eventsList .event-card {
-    padding: 18px;
-    border: 1px solid var(--border-color);
-    border-radius: 18px;
-    background: var(--card-color);
-}
-.create-event-section {
-    margin-top: 24px;
-    padding: 18px;
-    border: 1px solid var(--border-color);
-    border-radius: 20px;
-    text-align: center;
-}
-.create-event-section button {
-    width: 100%;
-    max-width: 400px;
-    min-height: 52px;
-    margin-top: 12px;
-    border: none;
-    border-radius: 12px;
-    background: var(--button-bg-color);
-    color: var(--text-color);
-    font-size: 1.05rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-@media (min-width: 701px) {
-    #eventsList {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-    }
-    #eventsList li {
-        padding: 16px;
-        border-radius: 24px;
-    }
-    .create-event-section {
-        margin-top: 30px;
-        padding: 24px;
-    }
-}
-/* Mobile 
-@media (max-width: 700px) {
-
-    #eventsList {
-        grid-template-columns: 1fr;
-    }
-
-    .create-event-section {
-        padding: 18px;
-    }
-}
-    */
-/* FRIENDS */
-.friends-page {
-    width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
-    padding: 16px 14px calc(120px + env(safe-area-inset-bottom));
-}
-
-.friends {
-    width: 100%;
-    max-width: 760px;
-    margin: 0 auto;
-}
-
-/* Header */
-.friends-header {
-    position: relative;
-    margin-bottom: 24px;
-    text-align: center;
-}
-
-.friends-header h1 {
-    margin: 10px 0 4px;
-    font-size: clamp(1.7rem, 3vw, 2.1rem);
-}
-
-.friends-header p {
-    margin: 0;
-    color: var(--secondary-text-color);
-}
-
-.friends-header .back-button {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-}
-/* Shared friend panels */
-.friends-panel {
-    margin-bottom: 16px;
-    padding: 18px 16px;
-    border: 1px solid var(--border-color);
-    border-radius: 18px;
-    background: var(--card-bg-color);
-}
-.friends-panel h2 {
-    margin: 0 0 8px;
-    font-size: 1.3rem;
-}
-.friends-panel > p,
-.friends-section-heading p {
-    margin: 0 0 18px;
-    color: var(--secondary-text-color);
-}
-/* Add friend form */
-.friend-request-form {
-    display: flex;
-    align-items: flex-end;
-    gap: 12px;
-}
-.friend-input-group {
-    flex: 1;
-    min-width: 0;
-}
-.friend-input-group label {
-    display: block;
-    margin-bottom: 7px;
-    font-weight: 600;
-}
-.friend-input-group input {
-    width: 100%;
-    min-height: 48px;
-    padding: 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    background: var(--bg-color);
-    color: var(--text-color);
-}
-
-.friend-request-form button,
-.refresh-friends-button {
-    min-height: 48px;
-    padding: 10px 20px;
-    border: none;
-    border-radius: 10px;
-    background: var(--primary-color);
-    color: var(--text-color);
-    font-weight: 600;
-    cursor: pointer;
-}
-.refresh-friends-button {
-    width: 100%;
-    margin-top: 14px;
-}
-/* My friends heading */
-.friends-section-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 18px;
-}
-.friends-section-heading p {
-    margin-bottom: 0;
-}
-.friend-count {
-    display: flex;
-    min-width: 32px;
-    height: 32px;
-    align-items: center;
-    justify-content: center;
-    padding: 0 9px;
-    border-radius: 50%;
-    background: var(--primary-color);
-    color: var(--text-color);
-    font-weight: 700;
-}
-
-/* Individual friend cards */
-#myFriends {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-#myFriends .friend-card,
-#myFriends li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    margin: 0;
-    padding: 14px 16px;
-    list-style: none;
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    background: var(--bg-color);
-}
-
-#myFriends .friend-card button,
-#myFriends li button {
-    flex-shrink: 0;
-    width: auto;
-    min-height: 38px;
-    margin: 0;
-    padding: 8px 16px;
-    border: 1px solid var(--border-color);
-    border-radius: 9px;
-    background: var(--card-color);
-    color: var(--text-color);
-    font-weight: 600;
-    cursor: pointer;
-}
-/* Empty friends message */
-#myFriends > p {
-    padding: 18px;
-    margin: 0;
-    color: var(--secondary-text-color);
-    text-align: center;
-}
-/* Mobile layout 
-@media (max-width: 700px) {
-
-    .friends-page {
-        padding: 16px 14px 120px;
-    }
-
-    .friends {
-        max-width: 100%;
-    }
-
-    .friends-panel {
-        padding: 18px 16px;
-        border-radius: 18px;
-    }
-
-    .friend-request-form {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .friend-input-group {
-        width: 100%;
-    }
-
-    .friend-request-form button {
-        width: 100%;
-    }
-
-    #myFriends .friend-card,
-    #myFriends li {
-        padding: 12px;
-    }
-}
-Small phones 
-@media (max-width: 380px) {
-
-    .friends-page {
-        padding-right: 10px;
-        padding-left: 10px;
-    }
-
-    .friends-panel {
-        padding: 15px 12px;
-    }
-
-    #myFriends .friend-card button,
-    #myFriends li button {
-        padding: 7px 11px;
-    }
-}
-*/
 /*=========================================================================
                             
 ===========================================================================*/

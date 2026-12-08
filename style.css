@@ -107,26 +107,6 @@ main {
     margin: 16px auto 0;
     padding: 0;
 }
-/* Tablet */
-@media (min-width: 701px) {
-    .app,
-    .home-screen .app {
-        padding: 24px 28px calc(120px + env(safe-area-inset-bottom));
-    }
-    #map { height: 400px; }
-    .map-page { margin-top: 22px; }
-}
-
-/* Desktop */
-@media (min-width: 1001px) {
-    .app {
-        padding: 30px 28px 120px;
-    }
-    .home-screen .app {
-        padding: 24px 40px 120px;
-    }
-    #map { height: 500px; }
-}
 .leaflet-div-icon.map-member-marker-icon {
     background: transparent;
     border: 0;
@@ -213,7 +193,7 @@ main {
 }
 .top-bar-header h2 {
     margin: 0;
-    font-size: 24px;
+    font-size: 48px;
 }
 /*Search*/
 .search-container {
@@ -788,266 +768,139 @@ body[data-require-auth="true"].is-authenticated .app {
 }
 /*=========================================================================
                              RESPONSIVE DESIGN
-                           mobile, tablet, desktop
+                                  Mobile
 ===========================================================================*/
-/*MOBILE (improve) 
-@media (max-width: 430px) {
+@media (max-width: 700px) {
     .home-screen .app {
-        padding: 16px 14px 110px;
+        width: 100%;
+        max-width: 100%;
+        min-height: 100dvh;
+        padding: 16px 14px
+            calc(110px + env(safe-area-inset-bottom));
     }
-    .top-bar {
+    /* Header */
+    .home-screen .top-bar {
         min-height: 62px;
-    }
-    .header-actions {
+        padding: 8px 0;
         gap: 8px;
     }
+    .home-screen .top-bar-header h2 {
+        font-size: 21px;
+    }
+    .top-bar .top-buttons {
+        gap: 8px;
+    }
+    .search-container,
     .inbox-button,
     .menu-button {
-        width: 46px;
-        height: 46px;
-        min-width: 46px;
-        margin: 0;
+        width: 42px;
+        height: 42px;
+        min-width: 42px;
     }
-    .search-button {
-        width: 46px;
-        height: 46px;
+    #searchButton {
+        width: 42px;
+        height: 42px;
+        min-width: 42px;
+        max-width: 42px;
+        flex-basis: 42px;
     }
-    .backend-panel {
+    /* My Events */
+    .event-header {
+        margin-bottom: 12px;
+    }
+    .event-header h2 {
+        font-size: 1.5rem;
+    }
+    #eventsList {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    #eventsList li {
         padding: 16px;
     }
+    /* Map */
+    .home-screen #map {
+        height: 380px;
+        margin-top: 16px;
+        border-radius: 14px;
+    }
+    /* Inbox */
     .home-inbox {
         position: fixed;
-        top: 78px;
-        right: 12px;
+        top: 75px;
         left: 12px;
+        right: 12px;
         width: auto;
-        max-height: calc(100vh - 96px);
+        max-height: calc(100dvh - 100px);
+        overflow-y: auto;
     }
-    #map {
-        height: 420px;
-    }
-    .bottom-nav {
-        bottom: 15px;
+    /* Bottom navigation */
+    .home-screen .bottom-nav {
+        position: fixed;
+        left: 50%;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        transform: translateX(-50%);
         width: calc(100% - 24px);
-        height: 72px;
+        max-width: 400px;
+        height: 70px;
     }
 }
-    */
-/* ============ PHONE (base styles) ============ */
-*, *::before, *::after {
-    box-sizing: border-box;
-}
-
-img, canvas, video {
-    max-width: 100%;
-    height: auto;
-}
-
-/* Home */
-.home-screen .app {
-    padding: 16px 14px calc(110px + env(safe-area-inset-bottom));
-}
-
-.top-bar {
-    min-height: 62px;
-}
-
-.header-actions {
-    gap: 8px;
-}
-
-.inbox-button,
-.menu-button,
-.search-button {
-    width: 46px;
-    height: 46px;
-    min-width: 46px;
-    margin: 0;
-}
-
-.backend-panel {
-    padding: 16px;
-}
-
-.home-inbox {
-    position: fixed;
-    top: 78px;
-    left: 12px;
-    right: 12px;
-    width: auto;
-    max-height: calc(100vh - 96px);
-    max-height: calc(100dvh - 96px);
-}
-
-#map {
-    height: clamp(260px, 50dvh, 420px);
-}
-
-.home-events-actions {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-}
-
-.home-quick-actions {
-    min-height: 0;
-    margin-top: 4px;
-    padding: 10px 16px;
-}
-
-    .home-quick-actions button {
-        min-height: 46px;
-    }
-
-.bottom-nav {
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    bottom: calc(15px + env(safe-area-inset-bottom));
-    width: calc(100% - 24px);
-    height: 72px;
-}
-/* Events */
-#eventsList {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 14px;
-}
-.create-event-section {
-    padding: 18px;
-}
-/* Friends */
-.friends-page {
-    padding: 16px 14px calc(120px + env(safe-area-inset-bottom));
-}
-
-.friends {
-    max-width: 100%;
-}
-
-.friends-panel {
-    padding: 18px 16px;
-    border-radius: 18px;
-}
-
-.friend-request-form {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-}
-
-    .friend-input-group,
-    .friend-request-form button {
-        width: 100%;
-    }
-
-.friend-card, .settings-card, .friend-input-group {
-    min-width: 0;
-}
-
-#myFriends .friend-card,
-#myFriends li {
-    padding: 12px;
-}
-
-    #myFriends .friend-card button,
-    #myFriends li button {
-        min-height: 44px;
-        padding: 7px 11px;
-    }
-/* Profile */
-.profile-screen .app {
-    padding: 24px 16px calc(120px + env(safe-area-inset-bottom));
-}
-.profile-screen .profile-content {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 16px;
-}
-.profile-screen .profile-content > .settings-card {
-    min-height: 0;
-}
-/* ============ TABLET (701px+) ============ */
+/*=========================================================================
+                             RESPONSIVE DESIGN
+                                  Desktop
+===========================================================================*/
 @media (min-width: 701px) {
+    .app {
+        padding: 30px 28px 120px;
+    }
     .home-screen .app {
-        padding: 24px 28px 120px;
+        width: 100%;
+        max-width: 1200px;
+        min-height: 100vh;
+        margin: 0 auto;
+        padding: 28px 40px 120px;
     }
-    .home-events-actions {
-        grid-template-columns: repeat(2, 1fr);
+    /* Header */
+    .home-screen .top-bar {
+        min-height: 75px;
+        padding: 12px 0;
     }
-    #map {
-        height: 380px;
+    .home-screen .top-bar-header h2 {
+        font-size: 26px;
     }
-    .home-inbox { /* dropdown instead of full-width sheet */
-        left: auto;
-        right: 24px;
-        width: 380px;
+    .top-bar .top-buttons {
+        gap: 14px;
     }
-    .bottom-nav {
-        width: min(560px, calc(100% - 48px));
+    /* My Events */
+    .event-header h2 {
+        font-size: 1.8rem;
     }
     #eventsList {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+    }
+        #eventsList li {
+            padding: 22px;
+            border-radius: 24px;
+        }
+    /* Map */
+    #map {
+        height: 500px;
+    }
+    .home-screen #map {
+        height: 480px;
+        margin-top: 22px;
+        border-radius: 18px;
+    }
+    /* Bottom navigation */
+    .home-screen .bottom-nav {
+        width: 520px;
+        max-width: calc(100% - 48px);
+        height: 78px;
+        bottom: 20px;
     }
     .create-event-section {
+        margin-top: 30px;
         padding: 24px;
-    }
-    .friends {
-        max-width: 640px;
-        margin-inline: auto;
-    }
-    .friends-panel {
-        padding: 24px;
-    }
-    .friend-request-form {
-        flex-direction: row;
-        align-items: flex-end;
-    }
-    .friend-input-group {
-        flex: 1;
-        width: auto;
-    }
-    .friend-request-form button {
-        width: auto;
-    }
-    .profile-screen .profile-content {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .profile-screen .profile-content > .settings-card {
-        min-height: 360px;
-     }
-}
-/* ============ DESKTOP (1001px+) ============ */
-@media (min-width: 1001px) {
-    .home-screen .app {
-        max-width: 1200px;
-        margin-inline: auto;
-        padding: 32px 40px 40px;
-    }
-    #map {
-        height: 480px;
-    }
-    .home-events-actions {
-        grid-template-columns: repeat(3, 1fr);
-    }
-    .bottom-nav { 
-        /* on desktop, nav can sit as a normal bar */
-        width: 520px;
-    }
-    #eventsList {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .friends {
-        max-width: 760px;
-    }
-    .profile-screen .app {
-        max-width: 1200px;
-        margin-inline: auto;
-        padding: 40px;
-    }
-    .profile-screen .profile-content {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 24px;
-    }
+    }   
 }
