@@ -44,6 +44,7 @@ FRONTEND_FILES = frozenset({
     "CreateEvent.html",
     "DisplayName.html",
     "ForgotPassword.html",
+    "Friends.html",
     "HelpSupport.html",
     "HomePage.html",
     "JavaScript.js",

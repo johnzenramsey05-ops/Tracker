@@ -1,4 +1,4 @@
-/* exported login, forgotPassword, changePassword, goToCreateAccount, goToCreateEvent, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing */
+/* exported login, forgotPassword, changePassword, goToCreateAccount, goToFriends, manageEvents, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing */
 let sessionCsrfToken = "";
 let selectedEventId = null;
 let selectedEvent = null;
@@ -96,6 +96,11 @@ async function initializeBackendUI() {
     if (createEventPage) {
         bindHomeForms();
         initializeMap();
+    }
+    const friendsPage = document.getElementById("friendsList") || document.getElementById("myFriends");
+    if (friendsPage) {
+        bindHomeForms();
+        await loadFriends();
     }
     if (homePage) {
         initializeMap();
@@ -339,7 +344,9 @@ function bindHomeForms() {
             button.disabled = false;
         }
     });
-    document.getElementById("refreshFriends")?.addEventListener("click", loadFriends);
+    const refreshFriendsButton = document.getElementById("refreshFriends")
+        || document.getElementById("refreshFriendsButton");
+    refreshFriendsButton?.addEventListener("click", loadFriends);
     document.getElementById("chooseVenueOnMap")?.addEventListener("click", () => {
         const status = document.getElementById("venuePickerStatus");
         if (!map || typeof map.on !== "function") {
@@ -794,9 +801,13 @@ async function loadInvitations() {
 async function loadFriends() {
     try {
         const result = await apiRequest("/api/friends");
-        const list = document.getElementById("friendsList");
+        const list = document.getElementById("friendsList") || document.getElementById("myFriends");
         const inboxList = document.getElementById("inboxFriendRequests");
         const friends = result.friends || [];
+        const friendCount = document.getElementById("friendCount");
+        if (friendCount) {
+            friendCount.textContent = String(friends.filter(friend => friend.status === "accepted").length);
+        }
         if (list) list.replaceChildren();
         if (inboxList) inboxList.replaceChildren();
         for (const friend of friends) {
@@ -1031,6 +1042,10 @@ Account functions: create account, forgot password, change password, send reset 
 function goToCreateAccount() {
     window.location.href = "CreateAccount.html";
 }
+function goToFriends() {
+    window.location.href = "Friends.html";
+}
+
 async function createAccount() {
     const userName = document.getElementById("userName").value;
     const firstName = document.getElementById("firstName").value;
