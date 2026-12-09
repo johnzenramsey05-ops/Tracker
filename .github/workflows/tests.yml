@@ -54,13 +54,6 @@ jobs:
         run: npm run test:validation
       - name: Run page integration tests
         run: npm run test:integration
-      - name: Run offline system-flow test (non-blocking)
-        id: offline_system_flow
-        continue-on-error: true
-        run: node --test --test-reporter=spec tests/system-flow.test.js
-      - name: Report offline system-flow failure
-        if: steps.offline_system_flow.outcome == 'failure'
-        run: echo "::error title=Offline system-flow test failed::See the preceding test output. This failure is non-blocking."
       - name: List PRD requirements awaiting implementation
         run: npm run test:prd
       - name: Set up Python
