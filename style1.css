@@ -157,6 +157,81 @@
     font-weight: 600;
     cursor: pointer;
 }
+.button-link {
+    display: inline-flex;
+    min-height: 46px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--button-bg-color);
+    color: var(--text-color);
+    font-weight: 600;
+    text-decoration: none;
+}
+.button-link.secondary,
+.secondary-button {
+    background: var(--card-bg-color);
+    color: var(--text-color);
+}
+.event-tools {
+    margin: 24px 0 40px;
+    padding: 22px;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    background: var(--card-bg-color);
+}
+.event-tools-heading,
+.event-management-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.event-tools-heading h2,
+.event-tools h3 {
+    margin: 0 0 12px;
+}
+.event-tools .eyebrow {
+    margin: 0 0 4px;
+    color: var(--secondary-text-color);
+    font-size: 0.9rem;
+}
+.event-tools section,
+.event-management-form {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-color);
+}
+.event-management-form {
+    display: grid;
+    gap: 10px;
+}
+.event-management-form input,
+.event-management-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+.event-tools button,
+.event-management-form button {
+    min-height: 42px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--button-bg-color);
+    color: var(--text-color);
+    cursor: pointer;
+}
+.event-tools .danger-button {
+    border-color: #b42318;
+    background: #b42318;
+    color: #fff;
+}
+.event-tools ul {
+    padding-left: 20px;
+}
 /* FRIENDS */
 .friends-page {
     width: 100%;

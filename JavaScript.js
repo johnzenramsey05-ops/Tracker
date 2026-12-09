@@ -93,10 +93,12 @@ function appendTextItem(list, text) {
 async function initializeBackendUI() {
     const homePage = document.getElementById("eventsList");
     const createEventPage = document.getElementById("createEventForm");
+    const manageEventsPage = document.getElementById("activeEventTools");
     if (createEventPage) {
         bindHomeForms();
         initializeMap();
     }
+    if (manageEventsPage) bindHomeForms();
     const friendsPage = document.getElementById("friendsList") || document.getElementById("myFriends");
     if (friendsPage) {
         bindHomeForms();
@@ -109,17 +111,19 @@ async function initializeBackendUI() {
             ? requestedEventId
             : null;
         await refreshEvents(eventIdToSelect);
-        if (window.location.hash === "#sos") {
-            window.history?.replaceState?.(null, "", "HomePage.html");
-            SOS();
+        if (document.getElementById("homeInbox")) {
+            if (window.location.hash === "#sos") {
+                window.history?.replaceState?.(null, "", "HomePage.html");
+                SOS();
+            }
+            await Promise.allSettled([loadInvitations(), loadFriends(), loadNotifications()]);
+            startNotificationPolling();
+            window.setInterval(() => {
+                refreshEvents(selectedEventId);
+                loadInvitations();
+                loadFriends();
+            }, 10000);
         }
-        await Promise.allSettled([loadInvitations(), loadFriends(), loadNotifications()]);
-        startNotificationPolling();
-        window.setInterval(() => {
-            refreshEvents(selectedEventId);
-            loadInvitations();
-            loadFriends();
-        }, 10000);
     }
     if (document.getElementById("pushNotifications")) {
         await initializeProfilePreferences();
@@ -427,7 +431,8 @@ async function refreshEvents(selectEventId = null) {
             clearEventVenueLayers();
             clearEventMemberMarkers();
             eventMemberColors.clear();
-            document.getElementById("activeEventTools").hidden = true;
+            const activeEventTools = document.getElementById("activeEventTools");
+            if (activeEventTools) activeEventTools.hidden = true;
             if (previouslySelectedEventId !== null) {
                 setBackendStatus("The selected party is no longer active.");
             }
@@ -466,17 +471,24 @@ function selectEvent(event) {
     }
     selectedEvent = event;
     selectedEventId = event.eventId;
-    document.getElementById("activeEventTools").hidden = false;
-    document.getElementById("activeEventTitle").textContent = event.eventName;
-    document.getElementById("inviteForm").hidden = event.role !== "host";
-    document.getElementById("deleteEventButton").hidden = event.role !== "host";
-    document.getElementById("leaveEventButton").hidden = event.role === "host";
+    const activeEventTools = document.getElementById("activeEventTools");
+    if (activeEventTools) activeEventTools.hidden = false;
+    const activeEventTitle = document.getElementById("activeEventTitle");
+    if (activeEventTitle) activeEventTitle.textContent = event.eventName;
+    const eventMapLink = document.getElementById("eventMapLink");
+    if (eventMapLink) eventMapLink.href = `HomePage.html?eventId=${encodeURIComponent(event.eventId)}`;
+    const inviteForm = document.getElementById("inviteForm");
+    if (inviteForm) inviteForm.hidden = event.role !== "host";
+    const deleteEventButton = document.getElementById("deleteEventButton");
+    if (deleteEventButton) deleteEventButton.hidden = event.role !== "host";
+    const leaveEventButton = document.getElementById("leaveEventButton");
+    if (leaveEventButton) leaveEventButton.hidden = event.role === "host";
     // A saved server preference survives reloads, but the browser location
     // watch does not. Require a click before this tab resumes sharing.
     updateLocationSharingButtons(locationSharingEventIds.has(event.eventId));
-    loadEventLocations(event.eventId);
-    loadMessages(event.eventId);
-    loadPolls(event.eventId);
+    if (document.getElementById("memberLocations") || map) loadEventLocations(event.eventId);
+    if (document.getElementById("eventMessages")) loadMessages(event.eventId);
+    if (document.getElementById("eventPolls")) loadPolls(event.eventId);
 }
 
 // Keeps location-sharing controls aligned with the current sharing state.
@@ -594,8 +606,8 @@ async function loadEventLocations(eventId) {
     try {
         const result = await apiRequest(`/api/events/${eventId}/locations`);
         const list = document.getElementById("memberLocations");
-        if (!list || selectedEventId !== eventId) return;
-        list.replaceChildren();
+        if (selectedEventId !== eventId) return;
+        if (list) list.replaceChildren();
         const locations = result.locations || [];
         const visibleUsers = new Set();
         locations.forEach(location => {
@@ -621,7 +633,7 @@ async function loadEventLocations(eventId) {
             button.prepend(swatch);
             button.addEventListener("click", () => focusEventMember(location));
             item.appendChild(button);
-            list.appendChild(item);
+            if (list) list.appendChild(item);
         });
         for (const [userId, memberMarker] of eventMemberMarkers) {
             if (!visibleUsers.has(userId)) {
@@ -629,7 +641,7 @@ async function loadEventLocations(eventId) {
                 eventMemberMarkers.delete(userId);
             }
         }
-        if (locations.length === 0) appendTextItem(list, "No members are sharing a location yet.");
+        if (list && locations.length === 0) appendTextItem(list, "No members are sharing a location yet.");
 
         if (!hasFittedMapForSelectedEvent && (locations.length || eventRadiusCircle)) {
             if (eventRadiusCircle && typeof map?.fitBounds === "function") {
@@ -717,7 +729,12 @@ function memberColorFor(userId) {
 
 // Moves the map view to the selected member's last shared position.
 function focusEventMember(location) {
-    if (!map) return;
+    if (!map) {
+        if (selectedEventId) {
+            window.location.href = `HomePage.html?eventId=${encodeURIComponent(selectedEventId)}#map`;
+        }
+        return;
+    }
     const point = [location.latitude, location.longitude];
     const zoom = Math.max(map.getZoom(), 15);
     if (typeof map.flyTo === "function") map.flyTo(point, zoom, { duration: 0.5 });

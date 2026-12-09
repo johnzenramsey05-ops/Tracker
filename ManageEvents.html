@@ -1,43 +1,90 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Manage Events</title>
+    <title>Manage Events | CyberTrak</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="style1.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body data-require-auth="true">
     <div class="app events-page">
-
         <header class="form-buttons">
             <a class="back-button" href="HomePage.html">Back to Home</a>
-            <h1>Events</h1>
+            <h1>Manage Events</h1>
         </header>
 
         <main class="events-content">
-            <!-- my events -->
-            <section class="event-section">
-                <h2>My Events</h2>
-                <div id="eventsList">
-                    <!-- events created, hosted by the user, events joined or invited -->
-                </div>
-
+            <section class="event-section" aria-labelledby="myEventsHeading">
+                <h2 id="myEventsHeading">My Events</h2>
+                <ul id="eventsList" aria-live="polite">
+                    <!-- The backend adds the signed-in user's active events here. -->
+                </ul>
+                <p id="backendStatus" role="status" aria-live="polite"></p>
             </section>
-            <!-- create event -->
-            <section class="create-event-section">
-                <h2> Want to plan something?</h2>
-                <p> Create a new event and invite your friends!</p>
 
-                <button type="button" onclick="window.location.href='CreateEvent.html'">
+            <section class="create-event-section">
+                <h2>Plan something</h2>
+                <p>Create an event, then invite your friends to join.</p>
+                <button type="button" class="button-link" onclick="window.location.href='CreateEvent.html'">
                     Create Event
                 </button>
             </section>
-        </main>      
-    </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+            <section id="activeEventTools" class="event-tools" aria-labelledby="activeEventTitle" hidden>
+                <header class="event-tools-heading">
+                    <div>
+                        <p class="eyebrow">Selected event</p>
+                        <h2 id="activeEventTitle">Event details</h2>
+                    </div>
+                    <a id="eventMapLink" class="button-link secondary" href="HomePage.html">View on map</a>
+                </header>
+
+                <div class="event-management-actions">
+                    <button id="deleteEventButton" type="button" class="danger-button" hidden>Delete party</button>
+                    <button id="leaveEventButton" type="button" class="secondary-button" hidden>Leave party</button>
+                    <button id="startLocationSharing" type="button">Share my location</button>
+                    <button id="stopLocationSharing" type="button" class="secondary-button" hidden>Stop sharing</button>
+                </div>
+                <p>Location sharing is optional. You can stop sharing at any time.</p>
+                <p id="locationMessage" role="status" aria-live="polite"></p>
+
+                <section aria-labelledby="eventMembersHeading">
+                    <h3 id="eventMembersHeading">Shared member locations</h3>
+                    <ul id="memberLocations"></ul>
+                </section>
+
+                <form id="inviteForm" class="event-management-form">
+                    <h3>Invite someone</h3>
+                    <label for="inviteIdentity">Username or email</label>
+                    <input id="inviteIdentity" maxlength="254" required>
+                    <button type="submit">Send invitation</button>
+                </form>
+
+                <section aria-labelledby="eventMessagesHeading">
+                    <h3 id="eventMessagesHeading">Messages</h3>
+                    <ul id="eventMessages" aria-live="polite"></ul>
+                    <form id="messageForm" class="event-management-form">
+                        <label for="messageText">Message</label>
+                        <input id="messageText" maxlength="2000" required>
+                        <button type="submit">Send message</button>
+                    </form>
+                </section>
+
+                <section aria-labelledby="eventPollsHeading">
+                    <h3 id="eventPollsHeading">Polls</h3>
+                    <div id="eventPolls"></div>
+                    <form id="pollForm" class="event-management-form">
+                        <label for="pollQuestion">Question</label>
+                        <input id="pollQuestion" maxlength="500" required>
+                        <label for="pollOptions">Options (one per line)</label>
+                        <textarea id="pollOptions" maxlength="2600" required></textarea>
+                        <button type="submit">Create poll</button>
+                    </form>
+                </section>
+            </section>
+        </main>
+    </div>
     <script src="JavaScript.js" defer></script>
 </body>
 </html>
