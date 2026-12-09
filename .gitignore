@@ -3,6 +3,7 @@ bin/
 obj/
 packages/
 node_modules/
+.venv/
 # Local nested clone of this same repository; do not track it in the project.
 /Tracker/
 
