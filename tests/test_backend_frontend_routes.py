@@ -13,7 +13,7 @@ class FrontendRouteTests(unittest.TestCase):
         response = self.client.get("/ManageEvents.html")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"<title>Manage Events</title>", response.data)
+        self.assertIn(b"<title>Manage Events | CyberTrak</title>", response.data)
 
 
 if __name__ == "__main__":

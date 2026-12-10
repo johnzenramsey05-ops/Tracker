@@ -1,4 +1,4 @@
-/* exported login, forgotPassword, changePassword, goToCreateAccount, goToFriends, manageEvents, createAccount, goToLogin, openSearch, closeSearch, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing */
+/* exported login, forgotPassword, changePassword, goToCreateAccount, goToFriends, manageEvents, createAccount, goToLogin, sendResetEmail, logout, getLocation, toggleMenu, showAppTab, SOS, cancelSOS, call911, sendEventSOS, refreshEvents, shareEventLocation, stopEventLocationSharing */
 let sessionCsrfToken = "";
 let selectedEventId = null;
 let selectedEvent = null;
@@ -1202,23 +1202,6 @@ async function completePasswordReset() {
     } finally {
         if (button) button.disabled = false;
     }
-}
-/*=================================================================
-Search: open search & close search                           
-===================================================================*/
-function openSearch() {
-    const container = document.getElementById("searchContainer");
-    const searchInput = document.getElementById("searchInput");
-
-    container.classList.add("active");
-    searchInput.focus();
-}
-function closeSearch() {
-    const container = document.getElementById("searchContainer");
-    const searchInput = document.getElementById("searchInput");
-
-    container.classList.remove("active");
-    searchInput.value = "";
 }
 /*=================================================================
 Event creation: manageEvents, saveEventDetails, displayEventTime

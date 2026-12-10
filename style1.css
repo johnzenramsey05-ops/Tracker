@@ -400,7 +400,7 @@
 }
 /*=========================================================================
                             PROFILE & SETTINGS
-   profile, settings, notifications, parent/guardian,toggle, appearance
+   profile, settings, notifications, toggle, appearance
 ===========================================================================*/
 /* PROFILE */
 .profile-card {
@@ -522,20 +522,10 @@ a.settings-row:hover {
     font-size: 14px;
     color: var(--secondary-text-color);
 }
-/* PARENT / GUARDIAN */
 .settings-info p {
     margin: 0;
     color: var(--secondary-text-color);
     font-size: 13px;
-}
-
-.status-label {
-    background-color: var(--card-bg-color);
-    color: var(--text-color);
-    padding: 5px 10px;
-    border-radius: 12px;
-    font-size: 12px;
-    white-space: nowrap;
 }
 
 a.settings-row:hover {

@@ -87,21 +87,6 @@ test("password reset submits the token and new password, then reports success", 
     assert.equal(elements.get("resetPasswordForm").hidden, true);
 });
 
-test("search opens and focuses the input, then clears and closes", () => {
-    const { app, elements } = createApp();
-    const container = elements.get("searchContainer");
-    const input = elements.get("searchInput");
-
-    app.openSearch();
-    assert.equal(container.classList.contains("active"), true);
-    assert.equal(input.focused, true);
-
-    input.value = "friends nearby";
-    app.closeSearch();
-    assert.equal(input.value, "");
-    assert.equal(container.classList.contains("active"), false);
-});
-
 test("location reports unsupported browsers without attempting a request", () => {
     const { app, elements } = createApp();
 
